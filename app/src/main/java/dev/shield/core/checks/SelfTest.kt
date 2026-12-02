@@ -75,6 +75,27 @@ data class SelfTestReport(val time: Long, val results: List<TestResult>) {
     }
 }
 
+/**
+ * Runs the tests in order and publishes the live progress after every step (dashboard checklist).
+ * The "running" marker is cleared even when the run is cancelled (the guardian cancels a test when the
+ * tunnel restarts), so no spinner stays behind.
+ */
+internal suspend fun runSelfTestSteps(
+    steps: List<Pair<TestId, suspend () -> TestResult>>,
+    publish: (SelfTestProgress) -> Unit,
+): List<TestResult> {
+    val results = mutableListOf<TestResult>()
+    try {
+        for ((id, test) in steps) {
+            publish(SelfTestProgress(results.toList(), id))
+            results += test()
+        }
+    } finally {
+        publish(SelfTestProgress(results.toList(), null))
+    }
+    return results.toList()
+}
+
 /** Live self-test (SPEC §6). Every test produces a security_event. */
 @Singleton
 class SelfTestRunner @Inject constructor(
@@ -102,19 +123,17 @@ class SelfTestRunner @Inject constructor(
     suspend fun run(full: Boolean, quiet: Boolean = false): SelfTestReport = mutex.withLock {
         _running.value = true
         try {
-            val results = mutableListOf<TestResult>()
-            suspend fun step(id: TestId, test: suspend () -> TestResult) {
-                _progress.value = SelfTestProgress(results.toList(), id)
-                results += test()
-            }
-            step(TestId.TUNNEL) { tunnel() }
-            step(TestId.SYSTEM_DNS) { systemDns() }
-            step(TestId.TEST_DOMAIN) { testDomain() }
-            step(TestId.UPSTREAM) { upstream() }
-            step(TestId.LISTS) { lists() }
-            step(TestId.VPN) { vpn(full) }
-            _progress.value = SelfTestProgress(results.toList(), null)
-            val report = SelfTestReport(System.currentTimeMillis(), results.toList())
+            val results = runSelfTestSteps(
+                listOf(
+                    TestId.TUNNEL to { tunnel() },
+                    TestId.SYSTEM_DNS to { systemDns() },
+                    TestId.TEST_DOMAIN to { testDomain() },
+                    TestId.UPSTREAM to { upstream() },
+                    TestId.LISTS to { lists() },
+                    TestId.VPN to { vpn(full) },
+                ),
+            ) { _progress.value = it }
+            val report = SelfTestReport(System.currentTimeMillis(), results)
             settings.setSelfTestJson(report.toJson())
             if (!quiet) recordEvents(report)
             report

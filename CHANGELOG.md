@@ -40,6 +40,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Neustart des Handys lief er wieder, das Dashboard zeigte widersprüchliche Zustände).
 - Ein beendeter DNS-Tunnel (Stufe A) galt im Selbsttest weiter als „aktiv“; jetzt wird er erkannt und neu gestartet.
 - Beim App-Start blitzte kurz das Standard-Design auf, bevor die Einstellungen geladen waren.
+- Wurde ein Selbsttest abgebrochen (z. B. Tunnel-Neustart mitten im Test), blieb in der Checkliste der Ladekreis
+  beim abgebrochenen Test stehen.
 
 ## [1.3.0] – 2026-11-04
 

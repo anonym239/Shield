@@ -7,7 +7,8 @@ Schutzstufen, Schutz-Wächter (Selbstheilung bis alles läuft), Ruhemodus, optio
 
 **Neu in 1.4.0 – Schutz-Wächter** (`ProtectionGuardian`, Entscheidungen in `RecoveryPlanner`): Tests
 `RecoveryPlannerTest` (Warten auf VPN-Handshake statt Neustart, DNS-Übernahme, Privates DNS, kein Netz,
-WLAN-Anmeldung, Listen, DoH-Aussetzer, wachsende Pausen ohne Abbruch) und Emulator-Test
+WLAN-Anmeldung, Listen, DoH-Aussetzer, wachsende Pausen ohne Abbruch), `SelfTestStepsTest` (Live-Checkliste,
+kein hängender Ladekreis nach Abbruch) und Emulator-Test
 `guardianRepairsTunnelErrorWithoutTap` (Tunnel-Fehler wird ohne Tippen repariert). Nicht automatisch getestet:
 echte WireGuard-Server mit langsamem Handshake, „Privates DNS“ auf einem echten Gerät, WLAN mit Anmeldeseite.
 Design „Clean“: gebaut und per Lint geprüft, Screenshots fehlen noch (kein Emulator mit Grafik im Build-Container).
@@ -30,7 +31,7 @@ Zweige gelten).
 |---|---|---|
 | 0 | Gerüst, Theme, Navigation, Logging-Fassade, Room, CI | `RedactorTest` |
 | 1 | DNS-Blocker Stufe A, Listen, DoH, Cache, eigene Regeln, Protokoll, CNAME-Cloaking-Schutz | `DnsCodecTest`, `IpPacketTest`, `DnsCacheTest`, `DnsResolverTest`, `CnameCloakingTest`, `BlocklistParserTest`, `FilterEngineTest`, `VpnEndToEndTest` |
-| 2 | Dashboard, Selbsttest 1–5, Widget, QS-Kachel; ab 1.4.0 Schutz-Wächter mit Live-Startprüfung | `ProtectionStatusTest`, `RecoveryPlannerTest` |
+| 2 | Dashboard, Selbsttest 1–5, Widget, QS-Kachel; ab 1.4.0 Schutz-Wächter mit Live-Startprüfung | `ProtectionStatusTest`, `RecoveryPlannerTest`, `SelfTestStepsTest` |
 | 3 | App-Firewall (DNS-basiert), Tracker-Radar, Rangliste | `FirewallRulesTest` |
 | 4 | Debug-Screen, Export, Aufbewahrung, Kein Verlauf, Backup | `BackupCryptoTest` |
 | 5 | Voller Tunnel (Go-Kern), Paket-Firewall, WireGuard, Kill-Switch, Auto-VPN, Leak-Test, Selbsttest 6 | `WgConfigParserTest`, `AutoVpnPolicyTest`, Go: `doh_test.go` |
