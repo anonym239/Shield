@@ -52,6 +52,7 @@ class DashboardViewModel @Inject constructor(
     private val status: StatusRepository,
     private val selfTest: SelfTestRunner,
     private val guardian: dev.shield.core.checks.ProtectionGuardian,
+    private val siteWarnings: dev.shield.core.filter.SiteWarnings,
     private val settingsRepo: SettingsRepository,
     private val blocklists: BlocklistRepository,
     ai: dev.shield.core.checks.AiAssistant,
@@ -115,6 +116,7 @@ class DashboardViewModel @Inject constructor(
     /** Dashboard shown again: refresh device checks; if Shield was waiting on the user or the network, look again now. */
     fun refresh() {
         status.refreshDeviceChecks()
+        siteWarnings.refreshPermission() // may have been granted in the system settings meanwhile
         val p = guardian.state.value.phase
         if (p == dev.shield.core.checks.GuardianPhase.NEEDS_USER || p == dev.shield.core.checks.GuardianPhase.OFFLINE) guardian.checkNow()
     }

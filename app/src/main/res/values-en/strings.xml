@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="about">About Shield</string>
     <string name="about_text">Shield %1$s · %2$s\nOpen source (GPL-3.0). No telemetry, no accounts – everything stays on the device.\nNo protection is perfect: Shield shows exactly which layers are active and verified.</string>
     <string name="action_allow">Allow</string>
@@ -494,4 +494,49 @@
     <string name="clean_blocked">blocked</string>
     <string name="clean_queries">queries</string>
     <string name="clean_score">Score</string>
+
+    <!-- Warning page (1.5.0) -->
+    <string name="warn_title_phishing">Warning: possible scam site</string>
+    <string name="warn_title_malware">Warning: dangerous site</string>
+    <string name="warn_title_lookalike">Careful: suspicious address</string>
+    <string name="warn_title_lookalike_brand">Careful: this is probably not %1$s</string>
+    <string name="warn_title_test">This is the warning page</string>
+    <string name="warn_held">Shield stopped this site before it loaded.</string>
+    <string name="warn_address">Address</string>
+    <string name="warn_real_name">Technical name: %1$s</string>
+    <string name="warn_official">Real address: %1$s</string>
+    <string name="warn_opened_in">Opened in: %1$s</string>
+    <string name="warn_unknown_list">unknown list</string>
+    <string name="warn_reason_phishing">This site is on a list of known phishing sites (“%1$s”). Such sites try to steal passwords, bank details or confirmation codes.</string>
+    <string name="warn_reason_malware">This site is on a list of dangerous sites (“%1$s”), for example because of malware or fraud.</string>
+    <string name="warn_reason_homoglyph">This address looks like %1$s but is not: some characters were replaced by look-alikes (e.g. 1 instead of l or a Cyrillic “а”).</string>
+    <string name="warn_reason_brand">This address uses the name %1$s but does not belong to %2$s. Scammers build fake sign-in pages like this.</string>
+    <string name="warn_reason_mixed">This address mixes letters from different alphabets (e.g. Latin and Cyrillic). This is a known trick for fake addresses.</string>
+    <string name="warn_reason_test">This is a test by Shield. In a real case Shield stops scam and malware sites exactly like this.</string>
+    <string name="warn_tip">Do not enter passwords, codes or bank details there. If in doubt, type the address yourself or use the official app.</string>
+    <string name="warn_back">Back to safety</string>
+    <string name="warn_continue_more">Open anyway …</string>
+    <string name="warn_continue_explain">Only open the site if you really trust it. Shield allows it for 1 hour – reload it in the browser afterwards.</string>
+    <string name="warn_continue_explain_test">In a real case Shield would now allow the site for 1 hour.</string>
+    <string name="warn_always_allow">Always allow this site (own rule)</string>
+    <string name="warn_continue">Open anyway</string>
+    <string name="warn_footer">The check runs on your device. No address is sent to third parties for it.</string>
+    <string name="warn_icon_desc">Warning</string>
+    <string name="warn_icon_test">Test</string>
+    <string name="warn_toast_reload">Allowed for 1 hour – reload the page in your browser.</string>
+    <string name="warn_toast_test">Test finished – this is how Shield stops a real scam site.</string>
+    <string name="set_warnings">Warning page</string>
+    <string name="set_site_warnings">Warn before dangerous sites</string>
+    <string name="set_site_warnings_sub">If you open a known phishing or malware site in a browser, Shield stops it and shows a warning above the browser – with “Open anyway”. Works with every browser; other apps are not interrupted.</string>
+    <string name="set_lookalike">Detect fake addresses</string>
+    <string name="set_lookalike_sub" tools:ignore="Typos">Also warns about imitations of well-known sites that are not on any list yet (e.g. paypa1-login.com or addresses with Cyrillic letters). The check runs on the device.</string>
+    <string name="set_overlay_perm">Permission “Display over other apps”</string>
+    <string name="set_overlay_ok">Granted – the warning can appear above the browser.</string>
+    <string name="set_overlay_missing">Missing – without it Shield only blocks dangerous sites silently, without a warning and without “Open anyway”.</string>
+    <string name="set_overlay_grant">Allow</string>
+    <string name="set_warn_try">Try the warning page</string>
+    <string name="set_warn_try_sub">Opens a test page in the browser – Shield stops it and shows the warning.</string>
+    <string name="set_warn_try_needs_on">Turn protection on first.</string>
+    <string name="set_warn_no_browser">No browser found.</string>
+    <string name="rec_site_warnings">Allow Shield to show warnings above the browser (“Display over other apps”)</string>
 </resources>

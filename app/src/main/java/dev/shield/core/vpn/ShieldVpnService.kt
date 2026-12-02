@@ -62,6 +62,7 @@ class ShieldVpnService : VpnService() {
     @Inject lateinit var cache: DnsCache
     @Inject lateinit var recorder: QueryRecorder
     @Inject lateinit var firewall: FirewallEngine
+    @Inject lateinit var siteWarnings: dev.shield.core.filter.SiteWarnings
     @Inject lateinit var network: NetworkMonitor
     @Inject lateinit var profiles: WgProfileRepository
     @Inject lateinit var events: EventLogger
@@ -95,7 +96,10 @@ class ShieldVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         cm = getSystemService(ConnectivityManager::class.java)
-        resolver = DnsResolver(filter, cache, recorder, firewall, { settings.blockResponse == BlockResponse.ZERO_IP })
+        resolver = DnsResolver(
+            filter, cache, recorder, firewall, { settings.blockResponse == BlockResponse.ZERO_IP },
+            warnings = siteWarnings,
+        )
         controller.service = this
         network.start()
         observe()

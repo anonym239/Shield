@@ -24,6 +24,7 @@ object Recommendations {
         Finding.UNKNOWN_SOURCES -> R.string.rec_unknown_sources
         Finding.KILL_SWITCH_OFF -> R.string.rec_kill_switch
         Finding.CAPTIVE_PORTAL -> R.string.rec_captive
+        Finding.SITE_WARNINGS_BLOCKED -> R.string.rec_site_warnings
     }
 
     /** System screen that fixes the finding, if any. */

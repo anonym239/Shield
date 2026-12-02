@@ -13,6 +13,11 @@ Diese Seite beschreibt ehrlich, was Shield abdeckt und was nicht.
   die virtuelle DNS-Adresse nimmt nur Port 53 an (kein DoT-Umweg über 853).
 * **Mitlesen von DNS** – erlaubte Anfragen gehen ausschließlich per DNS-over-HTTPS an den gewählten Anbieter.
   Der Upstream wird über feste Bootstrap-IPs erreicht, es gibt nie eine Klartext-DNS-Anfrage ins Netz.
+* **Betrugs- und Schadseiten im Browser (Warnseite, ab 1.5.0)** – öffnet ein Browser (jeder Browser) eine Seite von einer
+  Phishing- oder Schadseiten-Liste oder eine gefälschte Adresse einer bekannten Seite (`paypa1-login.com`, kyrillische
+  Buchstaben, Markenname + „login“/„konto“ auf fremder Domain), wird der Name mit NXDOMAIN beantwortet – die Seite lädt
+  nicht – und Shield zeigt eine Warnung über dem Browser. „Trotzdem öffnen“ gibt die Seite nach einem zweiten Schritt für
+  1 Stunde frei (optional dauerhaft als eigene Regel). Jede Warnung und jedes Übergehen steht im Protokoll.
 * **Apps, die nach Hause telefonieren** – Firewall pro App und Tracker-Radar.
 * **Offene WLANs** – WireGuard-VPN, Auto-VPN und Kill-Switch.
 * **Unbemerkte Ausfälle** – Selbsttest alle 15 Minuten, rote Benachrichtigung bei Absturz/Fehler, jedes Ereignis im Protokoll.
@@ -33,6 +38,8 @@ Diese Seite beschreibt ehrlich, was Shield abdeckt und was nicht.
 | IPv6-Erweiterungsheader, IP-Fragmente | In Stufe A werden nur einfache UDP/53-Pakete beantwortet (Resolver weicht sonst auf andere Wege aus). | Stufe B. |
 | YouTube-Werbung und Werbung vom selben Server | Werbung, die vom selben Server kommt wie der Inhalt (YouTube-Werbung über `googlevideo.com`, Werbung in Instagram/Facebook, Werbung in manchen Spielen), lässt sich per DNS nicht trennen. Ein Blocken würde den Inhalt mitblocken. | Im Browser das echte uBlock Origin nutzen (Firefox); für YouTube z. B. NewPipe. Siehe „Werbefrei im Browser & YouTube“ in der App. |
 | uBlock-Origin-Regeln nur teilweise | Shield übernimmt aus den uBlock-Origin-Listen nur Regeln für ganze Domains. Seitenelement-Regeln (`##`), Skript-Regeln (`+js`), Pfad-Regeln und Typ-Regeln (`$script`, `$image`) kann ein DNS-Filter nicht umsetzen. Ausnahmen werden nur übernommen, wenn sie eine ganze Domain betreffen und keine Zusatzbedingungen haben. | uBlock Origin im Browser ergänzt Shield. |
+| Warnseite nur über dem Browser, nicht in der Seite | Fast alle Seiten nutzen HTTPS. Shield kann im Namen einer fremden Seite keine eigene Seite ausliefern, ohne HTTPS aufzubrechen (falsches Zertifikat = Angriff, Browser lehnen es ab). Deshalb erscheint die Warnung als Fenster über dem Browser; der Browser selbst zeigt dahinter „Seite nicht erreichbar“. Dafür braucht Shield die Erlaubnis „Über anderen Apps einblenden“ – ohne sie werden gefährliche Seiten wie bisher still blockiert. | Erlaubnis in Einstellungen → Schutz → Warnseite erteilen. |
+| Warnseite: was sie nicht sieht | Nur ganze Adressen (Domains), keine Pfade: eine Betrugsseite auf einer bekannten, sauberen Plattform (z. B. eine gefälschte Seite auf einem großen Hosting- oder Formulardienst) erkennt sie nicht. In-App-Browser (WebView in Instagram, Facebook …) gelten nicht als Browser: dort wird still blockiert. Die Erkennung gefälschter Adressen deckt bekannte Marken und typische Tricks ab, nicht jede neue Masche; eine Warnung ist ein starker Hinweis, kein Beweis. | Listen aktuell halten; Adressen im Zweifel selbst eintippen oder die offizielle App nutzen. |
 | HTTPS-Inspection | Shield bricht absichtlich keinen verschlüsselten Verkehr auf. Apps vertrauen seit Android 7 keinen Nutzer-Zertifikaten, und eine solche Zwischenstelle wäre ein großes Sicherheitsrisiko. | – |
 | WebRTC | Browser können lokale IPs über WebRTC verraten. | WebRTC im Browser einschränken. |
 | Leak-Test | Nutzt externe Dienste (am.i.mullvad.net, bash.ws) und ist eine Momentaufnahme. | Regelmäßig wiederholen. |

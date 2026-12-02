@@ -64,6 +64,7 @@ class SettingsViewModel @Inject constructor(
     private val events: EventLogger,
     val apps: AppRepository,
     val controller: VpnController,
+    val siteWarnings: dev.shield.core.filter.SiteWarnings,
     network: NetworkMonitor,
 ) : ViewModel() {
     val settings: StateFlow<Settings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())

@@ -66,6 +66,8 @@ class BackupRepository @Inject constructor(
                     .put("protectionLevel", s.protectionLevel.name)
                     .put("quietMode", s.quietMode)
                     .put("autoHeal", s.autoHeal)
+                    .put("siteWarnings", s.siteWarnings)
+                    .put("lookalikeWarnings", s.lookalikeWarnings)
                     .put("dynamicColor", s.dynamicColor)
                     .put("uiStyle", s.uiStyle.name),
             )
@@ -127,6 +129,8 @@ class BackupRepository @Inject constructor(
                     protectionLevel = enumOr(o.optString("protectionLevel"), s.protectionLevel),
                     quietMode = o.optBoolean("quietMode", s.quietMode),
                     autoHeal = o.optBoolean("autoHeal", s.autoHeal),
+                    siteWarnings = o.optBoolean("siteWarnings", s.siteWarnings),
+                    lookalikeWarnings = o.optBoolean("lookalikeWarnings", s.lookalikeWarnings),
                     dynamicColor = o.optBoolean("dynamicColor", s.dynamicColor),
                     uiStyle = enumOr(o.optString("uiStyle"), s.uiStyle),
                 )

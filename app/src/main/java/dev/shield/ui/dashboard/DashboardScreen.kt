@@ -772,7 +772,7 @@ internal fun RecommendationRow(f: Finding, vm: DashboardViewModel, onOpenSetting
         f == Finding.LISTS_OUTDATED -> { { vm.updateLists() } }
         f == Finding.OPEN_WIFI_WITHOUT_VPN || f == Finding.KILL_SWITCH_OFF -> { { onOpenSettings(Routes.VPN) } }
         f == Finding.RISKY_APPS || f == Finding.CAPTIVE_PORTAL || f == Finding.DNS_LEAK -> { { onOpenSettings(Routes.CHECKS) } }
-        f == Finding.PHISHING_OFF -> { { onOpenSettings(Routes.PROTECTION) } }
+        f == Finding.PHISHING_OFF || f == Finding.SITE_WARNINGS_BLOCKED -> { { onOpenSettings(Routes.PROTECTION) } }
         f == Finding.SELFTEST_FAILED -> { { vm.runSelfTest() } }
         else -> null
     }

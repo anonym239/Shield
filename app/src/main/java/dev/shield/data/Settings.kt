@@ -88,6 +88,10 @@ data class Settings(
     val quietMode: Boolean = false,
     /** Restart tunnel / reload lists automatically when the self-test fails. */
     val autoHeal: Boolean = true,
+    /** Warning page over the browser before a phishing / dangerous site loads, with "open anyway". */
+    val siteWarnings: Boolean = true,
+    /** Also warn for fake addresses of well-known sites that no list knows yet (on-device check). */
+    val lookalikeWarnings: Boolean = true,
     /** Daily AI health check with the user's own Gemini API key (opt-in). */
     val aiEnabled: Boolean = false,
     val aiModel: String = DEFAULT_AI_MODEL,

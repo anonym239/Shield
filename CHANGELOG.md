@@ -2,6 +2,33 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.5.0] – 2026-12-02
+
+### Hinzugefügt
+- **Warnseite vor Betrugs- und Schadseiten – in jedem Browser** (Android): Öffnet ein Browser (Chrome, Firefox,
+  Samsung Internet, Brave, Edge, DuckDuckGo …) eine Seite von einer Phishing- oder Schadseiten-Liste, hält Shield sie
+  an, bevor sie lädt, und zeigt eine Warnung **über dem Browser** – keine Benachrichtigung. Sie nennt Adresse, Grund
+  (Liste bzw. welche echte Seite nachgemacht wird) und den Browser. „Zurück in Sicherheit“ ist der Hauptknopf;
+  „Trotzdem öffnen“ braucht einen zweiten Schritt und gibt die Seite für 1 Stunde frei (optional dauerhaft als eigene
+  Regel). Neu laden im Browser genügt danach – die Sperr-Antwort wird absichtlich nirgends zwischengespeichert.
+- **Gefälschte Adressen erkennen** (auf dem Gerät, ohne Online-Abfrage): vertauschte Zeichen (`paypa1`, `g00gle`,
+  `rnicrosoft`), kyrillische/griechische Doppelgänger-Buchstaben und Akzente (Punycode wird dekodiert), gemischte
+  Alphabete, Markenname + „login“/„konto“/„verify“ … auf fremder Domain – für rund 35 Marken, die in Deutschland oft
+  nachgemacht werden (PayPal, Amazon, Apple, Google, Microsoft, Sparkasse, Volksbank, DHL, Netflix, Steam …). Echte
+  Adressen inkl. Länderdomains und regionaler Banken sind ausgenommen (getestet).
+- Einstellungen → Schutz → **Warnseite**: Schalter, Erlaubnis „Über anderen Apps einblenden“ mit Status und Knopf,
+  **„Warnseite ausprobieren“** (öffnet eine Testseite im Browser).
+- Dashboard-Empfehlung, solange die Erlaubnis fehlt (Score −3); neuer Ereignistyp `SITE_WARNING` im Protokoll
+  (angezeigt, zurück, trotzdem geöffnet).
+- Tests: `LookalikeDetectorTest` (Treffer und bewusst viele echte Seiten, die nicht warnen dürfen),
+  `SiteWarningRulesTest`, `SiteWarningResolverTest`; Emulator-Test `warningPageHoldsBackSiteAndOpenAnywayReleasesIt`
+  (echter Tunnel, echtes Overlay-Fenster).
+
+### Geändert
+- Andere Apps als Browser werden nie unterbrochen: dort blockiert Shield wie bisher still.
+- Ohne die Overlay-Erlaubnis verhält sich Shield wie in 1.4 (still blockieren) und vermerkt das einmal im Protokoll.
+- Backups enthalten die beiden neuen Schalter.
+
 ## [1.4.0] – 2026-12-02
 
 ### Hinzugefügt

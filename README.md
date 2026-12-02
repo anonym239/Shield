@@ -18,9 +18,18 @@ und Sicherheits-Checks – in **einer** App, mit einem ruhigen Dashboard und ein
 | Tracker-Radar | Anfragen und Blockierungen pro App, Top-Domains, Rangliste „Wer telefoniert am meisten nach Hause?“. |
 | WireGuard-VPN | Import per `.conf`, QR-Code oder Einfügen. Mehrere Profile (z. B. Proton, eigener Server). Kill-Switch. |
 | Auto-VPN | Heim-WLAN → nur Blocker, offene/unbekannte WLANs → VPN, Mobilfunk → wählbar. |
+| Warnseite | Bei Phishing-/Schadseiten und gefälschten Adressen bekannter Seiten: Warnung über jedem Browser mit „Trotzdem öffnen“ (Erlaubnis „Über anderen Apps einblenden“). |
 | Checks | Live-Selbsttest (alle 15 Min + auf Knopfdruck) mit Selbstreparatur, Leak-Test (IP, Land, DNS-, IPv6-Leak), WLAN-, Geräte- und Berechtigungs-Check, Sicherheits-Score 0–100. |
 | Extras | Widget, Quick-Settings-Kachel, Panik-Knopf, verschlüsseltes Backup, Homelab-Kacheln, Wake-on-LAN, Nachtmodus, Datenspar-Modus, lokaler Wochenbericht. |
 | Datenschutz | Alles lokal (Room/DataStore). Keine Analytics, kein Firebase, keine Konten. Aufbewahrung einstellbar, „Kein Verlauf speichern“. |
+
+### Neu in 1.5
+- **Warnseite vor Betrugsseiten – in jedem Browser**: Öffnest du eine bekannte Phishing- oder Schadseite, hält Shield sie
+  an, bevor sie lädt, und zeigt eine Warnung über dem Browser – mit „Zurück in Sicherheit“ und „Trotzdem öffnen“ (für
+  1 Stunde oder dauerhaft). Keine Benachrichtigung, sondern direkt dort, wo du gerade surfst.
+- **Gefälschte Adressen erkennen**: auch Seiten, die noch auf keiner Liste stehen, wenn die Adresse eine bekannte Seite
+  nachmacht – `paypa1.com`, `rnicrosoft.com`, kyrillische Doppelgänger-Buchstaben oder „paypal-login-secure.com“.
+  Die Prüfung läuft auf dem Gerät. Ausprobieren: Einstellungen → Schutz → Warnseite → „Warnseite ausprobieren“.
 
 ### Neu in 1.4
 - **Ein Tipp reicht – Schutz-Wächter**: Nach dem Einschalten prüft und repariert Shield selbst, **bis alles läuft**:

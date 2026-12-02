@@ -177,6 +177,8 @@ fun ProtectionScreen(onBack: () -> Unit, onOpenRules: () -> Unit, vm: SettingsVi
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
+        SiteWarningSection(s, vm)
+
         SectionTitle(stringResource(R.string.tunnel_mode))
         if (s.protectionLevel == ProtectionLevel.MAXIMUM) {
             Text(

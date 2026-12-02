@@ -1,9 +1,16 @@
 # Status
 
-Stand: Version 1.4.0 (2026-12-02). Alle Phasen 0–7 aus `SPEC.md` §8 sind implementiert, dazu Shield für Windows,
+Stand: Version 1.5.0 (2026-12-02). Alle Phasen 0–7 aus `SPEC.md` §8 sind implementiert, dazu Shield für Windows,
 Schutzstufen, Schutz-Wächter (Selbstheilung bis alles läuft), Ruhemodus, optionaler KI-Assistent, zwei Designs
 („Klassisch“, „Clean“) und die DNS-fähigen Regeln der uBlock-Origin-Standardlisten (Tests: `UblockSyntaxTest`,
 `ProtectionLevelTest`, Go `TestUblockSyntax`, `TestIncludes`, `TestOldSettingsGetUblockLists`).
+
+**Neu in 1.5.0 – Warnseite** (`SiteWarnings`, Regeln in `SiteWarningRules`, Erkennung in `LookalikeDetector`): Tests
+`LookalikeDetectorTest`, `SiteWarningRulesTest`, `SiteWarningResolverTest` und Emulator-Test
+`warningPageHoldsBackSiteAndOpenAnywayReleasesIt`. Grenzen: Warnung als Fenster über dem Browser, nicht als Seite im
+Browser (HTTPS lässt sich ohne Man-in-the-Middle nicht ersetzen); braucht „Über anderen Apps einblenden“; nur ganze
+Domains (keine Pfade); In-App-Browser (WebView) gelten nicht als Browser. Nicht automatisch getestet: das Zusammenspiel
+mit echten Browsern (Chrome, Firefox, Samsung Internet) auf echten Geräten.
 
 **Neu in 1.4.0 – Schutz-Wächter** (`ProtectionGuardian`, Entscheidungen in `RecoveryPlanner`): Tests
 `RecoveryPlannerTest` (Warten auf VPN-Handshake statt Neustart, DNS-Übernahme, Privates DNS, kein Netz,
@@ -35,7 +42,7 @@ Zweige gelten).
 | 3 | App-Firewall (DNS-basiert), Tracker-Radar, Rangliste | `FirewallRulesTest` |
 | 4 | Debug-Screen, Export, Aufbewahrung, Kein Verlauf, Backup | `BackupCryptoTest` |
 | 5 | Voller Tunnel (Go-Kern), Paket-Firewall, WireGuard, Kill-Switch, Auto-VPN, Leak-Test, Selbsttest 6 | `WgConfigParserTest`, `AutoVpnPolicyTest`, Go: `doh_test.go` |
-| 6 | WLAN-/Geräte-/Berechtigungs-Check, Phishing-Kategorie, Score, Panik-Knopf | `SecurityScoreTest`, `ProtectionStatusTest` |
+| 6 | WLAN-/Geräte-/Berechtigungs-Check, Phishing-Kategorie, Score, Panik-Knopf; ab 1.5.0 Warnseite über dem Browser | `SecurityScoreTest`, `ProtectionStatusTest`, `LookalikeDetectorTest`, `SiteWarningRulesTest`, `SiteWarningResolverTest` |
 | 7 | Homelab-Kacheln, Wake-on-LAN, Nachtmodus, Datenspar-Modus, Wochenbericht | `WakeOnLanTest` |
 
 ## Geprüft (CI, bei jedem Push)

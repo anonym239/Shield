@@ -36,6 +36,7 @@ class StatusRepository @Inject constructor(
     private val blocklists: BlocklistRepository,
     private val network: NetworkMonitor,
     private val checks: DeviceChecks,
+    private val siteWarnings: dev.shield.core.filter.SiteWarnings,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val device = MutableStateFlow<DeviceReport?>(null)
@@ -69,8 +70,8 @@ class StatusRepository @Inject constructor(
         }
 
     val overview: StateFlow<Overview?> = combine(
-        statusInput, device, unusualApps, settings.settings, lastLeak,
-    ) { (input, st), dev, unusual, s, leak ->
+        statusInput, device, unusualApps, combine(settings.settings, siteWarnings.overlayAllowed) { s, o -> s to o }, lastLeak,
+    ) { (input, st), dev, unusual, (s, overlayAllowed), leak ->
         val t = controller.state.value
         val findings = ProtectionStatus.findings(
             FindingInput(
@@ -86,6 +87,7 @@ class StatusRepository @Inject constructor(
                 killSwitch = s.killSwitch,
                 dnsLeak = leak?.dnsLeak ?: false,
                 captivePortal = network.state.value.captivePortal,
+                siteWarningsBlocked = s.siteWarnings && !overlayAllowed,
             ),
         )
         Overview(ProtectionStatus.evaluate(input), SecurityScore.compute(findings), findings, st)

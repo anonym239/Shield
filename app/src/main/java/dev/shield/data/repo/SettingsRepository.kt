@@ -68,6 +68,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val panic = booleanPreferencesKey("panic")
         val quiet = booleanPreferencesKey("quiet_mode")
         val autoHeal = booleanPreferencesKey("auto_heal")
+        val siteWarnings = booleanPreferencesKey("site_warnings")
+        val lookalikeWarnings = booleanPreferencesKey("lookalike_warnings")
         val ai = booleanPreferencesKey("ai_enabled")
         val aiModel = stringPreferencesKey("ai_model")
         val aiResult = stringPreferencesKey("ai_result_json")
@@ -155,6 +157,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             panic = this[K.panic] ?: d.panic,
             quietMode = this[K.quiet] ?: d.quietMode,
             autoHeal = this[K.autoHeal] ?: d.autoHeal,
+            siteWarnings = this[K.siteWarnings] ?: d.siteWarnings,
+            lookalikeWarnings = this[K.lookalikeWarnings] ?: d.lookalikeWarnings,
             aiEnabled = this[K.ai] ?: d.aiEnabled,
             aiModel = this[K.aiModel]?.takeIf { it.isNotBlank() } ?: d.aiModel,
         )
@@ -193,6 +197,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         this[K.panic] = s.panic
         this[K.quiet] = s.quietMode
         this[K.autoHeal] = s.autoHeal
+        this[K.siteWarnings] = s.siteWarnings
+        this[K.lookalikeWarnings] = s.lookalikeWarnings
         this[K.ai] = s.aiEnabled
         this[K.aiModel] = s.aiModel
     }
