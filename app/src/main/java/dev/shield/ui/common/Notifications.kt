@@ -20,6 +20,10 @@ object Notifications {
     @Volatile
     var quiet: Boolean = false
 
+    /** What the self-repair is doing; set by the ProtectionGuardian so the notification never says "Geschützt" too early. */
+    @Volatile
+    var guardian: dev.shield.core.checks.GuardianState? = null
+
     const val CH_STATUS = "status"
     const val CH_STATUS_QUIET = "status_quiet"
     const val CH_ALERT = "alerts"
@@ -56,8 +60,13 @@ object Notifications {
     )
 
     fun statusNotification(ctx: Context, st: TunnelState): Notification {
+        val g = guardian
         val (title, text) = when {
             st.panic -> ctx.getString(R.string.status_panic) to ctx.getString(R.string.notif_panic_text)
+            st.phase == TunnelPhase.RUNNING && g?.phase == dev.shield.core.checks.GuardianPhase.NEEDS_USER ->
+                ctx.getString(R.string.notif_needs_you) to ctx.getString(GuardianTexts.userAction(g.userAction))
+            st.phase == TunnelPhase.RUNNING && g != null && (g.busy || g.phase == dev.shield.core.checks.GuardianPhase.OFFLINE) ->
+                ctx.getString(R.string.status_checking) to GuardianTexts.line(ctx, g)
             st.phase == TunnelPhase.RUNNING && st.wgWanted && !st.wgConnected ->
                 ctx.getString(R.string.status_limited) to ctx.getString(R.string.notif_vpn_connecting, st.wgProfileName ?: "")
             st.phase == TunnelPhase.RUNNING -> ctx.getString(R.string.status_protected) to when {

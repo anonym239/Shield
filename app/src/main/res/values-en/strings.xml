@@ -57,7 +57,7 @@
     <string name="apps_tab_permissions">Permissions</string>
     <string name="apps_tab_ranking">Ranking</string>
     <string name="auto_heal">Self-healing</string>
-    <string name="auto_heal_sub">Reconnect or reload lists automatically when the self-test fails (max. 3× per hour)</string>
+    <string name="auto_heal_sub">Repair automatically until everything works – waits for the VPN and network, pauses between restarts grow up to 5 min</string>
     <string name="auto_vpn">Auto VPN</string>
     <string name="auto_vpn_needs_profile">Select a WireGuard profile above so Auto VPN can turn it on.</string>
     <string name="auto_vpn_sub">Turn the VPN on or off depending on the network</string>
@@ -450,4 +450,48 @@
     <string name="wol_send">Wake up</string>
     <string name="wol_sent">Magic packet sent</string>
     <string name="yes">Yes</string>
+
+    <!-- 1.4.0: protection guardian (self-repair until everything works) -->
+    <string name="guard_title">Start-up check</string>
+    <string name="guard_starting">Shield is starting …</string>
+    <string name="guard_checking">Checking every protection layer …</string>
+    <string name="guard_checking_again">Checking again … (check %1$d)</string>
+    <string name="guard_wait_vpn">Waiting for the VPN connection …</string>
+    <string name="guard_wait_dns">Android is applying the DNS setting …</string>
+    <string name="guard_wait_lists">Loading blocklists …</string>
+    <string name="guard_wait_upstream">Encrypted DNS does not answer – trying again …</string>
+    <string name="guard_repair_tunnel">Repairing: reconnecting the tunnel (attempt %1$d)</string>
+    <string name="guard_repair_lists">Repairing: reloading the blocklists</string>
+    <string name="guard_offline">No internet – Shield keeps checking and continues as soon as you are back online</string>
+    <string name="guard_failed">Self-test failed – automatic repair is off</string>
+    <string name="guard_next_in">Next attempt in %1$s</string>
+    <string name="guard_seconds">%1$d s</string>
+    <string name="guard_minutes">%1$d min</string>
+    <string name="guard_retry_now">Try now</string>
+    <string name="guard_repair_now">Repair</string>
+    <string name="guard_user_private_dns">“Private DNS” bypasses the filter. Set it to “Automatic” or “Off” under Network &amp; internet – Shield checks again on its own.</string>
+    <string name="guard_user_captive">This Wi-Fi requires a sign-in. Sign in – Shield checks again on its own.</string>
+    <string name="guard_user_vpn_permission">Shield needs Android\'s VPN permission.</string>
+    <string name="guard_open_settings">Open settings</string>
+    <string name="guard_open_wifi">Open Wi-Fi</string>
+    <string name="guard_allow_vpn">Allow</string>
+    <string name="guard_stats">Checks: %1$d · restarts: %2$d</string>
+    <string name="test_state_pending">pending</string>
+    <string name="test_state_running">running</string>
+    <string name="test_state_passed">passed</string>
+    <string name="test_state_failed">failed</string>
+    <string name="notif_needs_you">Shield needs you</string>
+    <string name="alert_selftest_no_heal">Part of the protection is not working. Open Shield and tap “Repair” – or turn automatic repair on.</string>
+
+    <!-- 1.4.0: design choice -->
+    <string name="ui_style_classic">Classic</string>
+    <string name="ui_style_classic_sub">The familiar Shield look with the power ring</string>
+    <string name="ui_style_clean">Clean</string>
+    <string name="ui_style_clean_sub">Calm and minimal: lots of space, soft cards, one accent colour</string>
+    <string name="clean_turn_on">Turn on protection</string>
+    <string name="clean_turn_off">Turn off</string>
+    <string name="clean_layers">Protection layers</string>
+    <string name="clean_blocked">blocked</string>
+    <string name="clean_queries">queries</string>
+    <string name="clean_score">Score</string>
 </resources>

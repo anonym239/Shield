@@ -13,9 +13,12 @@ import dev.shield.core.vpn.TunnelPhase
 import dev.shield.data.ProtectionLevel
 import dev.shield.data.TunnelMode
 import dev.shield.di.TestHooks
+import dev.shield.logging.EventType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
@@ -144,5 +147,35 @@ class VpnEndToEndTest {
         hooks.controller().setPanic(false)
         awaitRunning(TunnelMode.FULL)
         assertNotEquals(TunnelPhase.ERROR, hooks.controller().state.value.phase)
+    }
+
+    /**
+     * One tap is enough: a tunnel error is repaired by the guardian without any further tap
+     * (before 1.4.0 the user had to switch off and on again, often several times).
+     */
+    @Test
+    fun guardianRepairsTunnelErrorWithoutTap() = runBlocking {
+        hooks.settings().update { it.copy(tunnelMode = TunnelMode.DNS_ONLY, panic = false, autoHeal = true) }
+        hooks.controller().setProtection(true)
+        awaitRunning(TunnelMode.DNS_ONLY)
+        val before = System.currentTimeMillis()
+        // a failure as the service reports it (e.g. after a network outage)
+        hooks.controller().mutableState.value = dev.shield.core.vpn.TunnelState(phase = TunnelPhase.ERROR, error = "e2e: simulated failure")
+        // the guardian reconnects on its own
+        withTimeout(120_000) {
+            while (true) {
+                val st = hooks.controller().state.value
+                if (st.phase == TunnelPhase.RUNNING && st.startedAt >= before && hooks.controller().tunnelInterfaceUp()) break
+                delay(250)
+            }
+        }
+        val repaired = withTimeoutOrNull(10_000) {
+            while (hooks.database().securityEventDao().since(before).none { it.type == EventType.SELF_REPAIR.name }) delay(250)
+            true
+        } ?: false
+        assertTrue("guardian did not log the repair", repaired)
+        // and checks again afterwards
+        val g = withTimeout(90_000) { hooks.guardian().state.first { it.lastCheck > before && !it.busy } }
+        assertNotEquals(dev.shield.core.checks.GuardianPhase.FAILED, g.phase)
     }
 }

@@ -58,7 +58,7 @@
     <string name="apps_tab_permissions">Berechtigungen</string>
     <string name="apps_tab_ranking">Rangliste</string>
     <string name="auto_heal">Selbstheilung</string>
-    <string name="auto_heal_sub">Bei Fehlern im Selbsttest automatisch neu verbinden bzw. Listen neu laden (max. 3× pro Stunde)</string>
+    <string name="auto_heal_sub">Bei Fehlern automatisch reparieren, bis alles läuft – wartet auf VPN und Netz, Pausen zwischen Neustarts wachsen bis 5 min</string>
     <string name="auto_vpn">Auto-VPN</string>
     <string name="auto_vpn_needs_profile">Wähle oben ein WireGuard-Profil, damit Auto-VPN es einschalten kann.</string>
     <string name="auto_vpn_sub">VPN je nach Netzwerk automatisch ein- oder ausschalten</string>
@@ -451,4 +451,48 @@
     <string name="wol_send">Aufwecken</string>
     <string name="wol_sent">Magic Packet gesendet</string>
     <string name="yes">Ja</string>
+
+    <!-- 1.4.0: Schutz-Wächter (Selbstheilung bis alles läuft) -->
+    <string name="guard_title">Startprüfung</string>
+    <string name="guard_starting">Shield startet …</string>
+    <string name="guard_checking">Prüfe alle Schutzschichten …</string>
+    <string name="guard_checking_again">Prüfe erneut … (Prüfung %1$d)</string>
+    <string name="guard_wait_vpn">Warte auf die VPN-Verbindung …</string>
+    <string name="guard_wait_dns">Android übernimmt die DNS-Einstellung …</string>
+    <string name="guard_wait_lists">Blocklisten werden geladen …</string>
+    <string name="guard_wait_upstream">Verschlüsseltes DNS antwortet nicht – neuer Versuch …</string>
+    <string name="guard_repair_tunnel">Repariere: Tunnel wird neu verbunden (Versuch %1$d)</string>
+    <string name="guard_repair_lists">Repariere: Blocklisten werden neu geladen</string>
+    <string name="guard_offline">Kein Internet – Shield prüft automatisch weiter, sobald du wieder online bist</string>
+    <string name="guard_failed">Selbsttest fehlgeschlagen – automatische Reparatur ist aus</string>
+    <string name="guard_next_in">Nächster Versuch in %1$s</string>
+    <string name="guard_seconds">%1$d s</string>
+    <string name="guard_minutes">%1$d min</string>
+    <string name="guard_retry_now">Jetzt versuchen</string>
+    <string name="guard_repair_now">Reparieren</string>
+    <string name="guard_user_private_dns">„Privates DNS“ umgeht den Filter. Stelle es unter Netzwerk &amp; Internet auf „Automatisch“ oder „Aus“ – Shield prüft danach von selbst.</string>
+    <string name="guard_user_captive">Dieses WLAN verlangt eine Anmeldung. Melde dich an – Shield prüft danach von selbst.</string>
+    <string name="guard_user_vpn_permission">Shield braucht die VPN-Erlaubnis von Android.</string>
+    <string name="guard_open_settings">Einstellungen öffnen</string>
+    <string name="guard_open_wifi">WLAN öffnen</string>
+    <string name="guard_allow_vpn">Erlauben</string>
+    <string name="guard_stats">Prüfungen: %1$d · Neustarts: %2$d</string>
+    <string name="test_state_pending">ausstehend</string>
+    <string name="test_state_running">läuft</string>
+    <string name="test_state_passed">bestanden</string>
+    <string name="test_state_failed">fehlgeschlagen</string>
+    <string name="notif_needs_you">Shield braucht dich</string>
+    <string name="alert_selftest_no_heal">Ein Teil des Schutzes funktioniert nicht. Öffne Shield und tippe auf „Reparieren“ – oder schalte die automatische Reparatur ein.</string>
+
+    <!-- 1.4.0: Design-Auswahl -->
+    <string name="ui_style_classic">Klassisch</string>
+    <string name="ui_style_classic_sub">Das bekannte Shield-Design mit Power-Ring</string>
+    <string name="ui_style_clean">Clean</string>
+    <string name="ui_style_clean_sub">Ruhig und reduziert: viel Weißraum, weiche Karten, eine Akzentfarbe</string>
+    <string name="clean_turn_on">Schutz einschalten</string>
+    <string name="clean_turn_off">Ausschalten</string>
+    <string name="clean_layers">Schutzschichten</string>
+    <string name="clean_blocked">blockiert</string>
+    <string name="clean_queries">Anfragen</string>
+    <string name="clean_score">Score</string>
 </resources>

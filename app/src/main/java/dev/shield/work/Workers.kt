@@ -13,7 +13,6 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.shield.R
-import dev.shield.core.checks.SelfTestRunner
 import dev.shield.core.filter.BlocklistRepository
 import dev.shield.data.db.DnsQueryDao
 import dev.shield.data.db.SecurityEventDao
@@ -106,24 +105,27 @@ class ListUpdateWorker @AssistedInject constructor(
 class SelfTestWorker @AssistedInject constructor(
     @Assisted ctx: Context,
     @Assisted params: WorkerParameters,
-    private val runner: SelfTestRunner,
     private val settings: SettingsRepository,
-    private val autoSelfTest: dev.shield.core.checks.AutoSelfTest,
+    private val guardian: dev.shield.core.checks.ProtectionGuardian,
 ) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         if (settings.current().protectionEnabled) {
-            val report = runner.run(full = false)
-            autoSelfTest.heal(report)
-            if (!report.allPassed && !settings.current().autoHeal) {
+            // the guardian checks and, if needed, keeps repairing on its own after this worker ends
+            val st = guardian.checkAndAwait(WAIT_MS)
+            if (st.phase == dev.shield.core.checks.GuardianPhase.FAILED) {
                 Notifications.alert(
                     applicationContext,
                     applicationContext.getString(R.string.alert_selftest_title),
-                    report.results.filter { it.passed == false }.joinToString("\n") { it.detail },
+                    applicationContext.getString(R.string.alert_selftest_no_heal),
                 )
             }
         }
         ShieldWidgetProvider.refresh(applicationContext)
         return Result.success()
+    }
+
+    private companion object {
+        const val WAIT_MS = 4 * 60_000L
     }
 }
 

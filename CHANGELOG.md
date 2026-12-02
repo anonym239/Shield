@@ -2,6 +2,45 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.4.0] – 2026-12-02
+
+### Hinzugefügt
+- **Ein Tipp reicht – Schutz-Wächter** (Android): Nach dem Einschalten prüft Shield alle Schutzschichten und
+  repariert **so lange, bis alles läuft** – du musst nicht mehr mehrmals tippen. Shield wartet, wo Warten die
+  Lösung ist (VPN-Handshake bis 30 s, DNS-Übernahme durch Android, Blocklisten-Download, kein Internet), verbindet
+  neu, wo es nötig ist, und lädt fehlende Listen nach. Die Pausen zwischen Neustarts wachsen (0 s, 2 s, 5 s, 10 s …
+  bis 5 Min), damit ein dauerhaftes Problem keine Neustart-Schleife auslöst.
+- **Live-Startprüfung** unter dem Power-Knopf: jeder Test mit ✓ / ✗ / Ladekreis, was Shield gerade tut
+  („Warte auf die VPN-Verbindung …“, „Repariere: Tunnel wird neu verbunden (Versuch 2)“), Countdown bis zum
+  nächsten Versuch und „Jetzt versuchen“.
+- **„Shield braucht dich“**: Probleme, die nur du lösen kannst („Privates DNS“ umgeht den Filter, WLAN-Anmeldung,
+  fehlende VPN-Erlaubnis), erscheinen mit passendem Knopf und einmal als Benachrichtigung. Shield prüft danach von
+  selbst weiter und wird grün, sobald es behoben ist.
+- **Neues Design „Clean“** (Einstellungen → Darstellung): ruhige Flächen, eine Akzentfarbe, weiche große Karten,
+  Status-Karte mit einem klaren Knopf, Zahlenzeile und Schutzschichten als Liste. Standard bleibt das bisherige
+  Design „Klassisch“.
+- Ende-zu-Ende-Test im Emulator: Ein Tunnel-Fehler wird ohne Tippen repariert.
+
+### Geändert
+- Die Selbstheilung („max. 3× pro Stunde“) ist durch den Schutz-Wächter ersetzt. Ist „Selbstheilung“ aus, prüft
+  Shield nur – ein Tipp auf den Power-Knopf, „Jetzt prüfen“ oder „Reparieren“ repariert trotzdem.
+- Läuft der Schutzdienst nicht, obwohl der Schutz an ist (z. B. vom System beendet), startet Shield ihn selbst neu.
+- Die Status-Benachrichtigung zeigt „Wird geprüft …“ bzw. „Shield braucht dich“ statt zu früh „Geschützt“.
+- Wiederholte Prüfungen während einer Reparatur erzeugen keine Ereignis-Flut mehr; protokolliert werden die erste
+  Prüfung, jede Reparatur (neuer Typ `SELF_REPAIR`) und das Ergebnis.
+- Backups enthalten jetzt auch Schutzstufe, Design, Ruhemodus, Selbstheilung und Dynamische Farben.
+
+### Behoben
+- Mit VPN-Profil brach die Selbstheilung den WireGuard-Handshake ab: Der erste Test lief 2,5 s nach dem Start, ein
+  noch fehlender Handshake führte zum Neustart – oft dreimal hintereinander, danach war die Selbstheilung für eine
+  Stunde pausiert und der Status blieb rot.
+- Ein Tunnel-Fehler (z. B. VPN-Server nach einem Netzwechsel nicht auflösbar) blieb bestehen, bis man den Schutz
+  aus- und wieder einschaltete.
+- „Ausschalten“ in der Benachrichtigung stoppte den Tunnel, speicherte den Schutz aber weiter als „an“ (nach einem
+  Neustart des Handys lief er wieder, das Dashboard zeigte widersprüchliche Zustände).
+- Ein beendeter DNS-Tunnel (Stufe A) galt im Selbsttest weiter als „aktiv“; jetzt wird er erkannt und neu gestartet.
+- Beim App-Start blitzte kurz das Standard-Design auf, bevor die Einstellungen geladen waren.
+
 ## [1.3.0] – 2026-11-04
 
 ### Hinzugefügt

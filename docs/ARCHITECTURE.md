@@ -22,6 +22,9 @@ flowchart TB
     R --> C[DnsCache]
     BL[BlocklistRepository] --> FE
     ST[SelfTestRunner] --> VC
+    G[ProtectionGuardian] --> ST
+    G --> VC
+    G --> BL
     SR[StatusRepository] --> SC[SecurityScore]
     NM[NetworkMonitor] --> FW
     NM --> VS
@@ -113,6 +116,41 @@ mit einem kleinen, eigenen Go-Paket (`gocore/shieldcore`, ~800 Zeilen) und einer
 · 5. Blocklisten geladen und < 48 h alt · 6. (mit WireGuard) Handshake < 3 Min; auf Knopfdruck zusätzlich IP ≠ Heim-IP, kein DNS-/IPv6-Leak.
 
 Jeder Test erzeugt ein `security_event`. Periodisch (WorkManager, 15 Min) laufen nur lokale Tests.
+
+## Schutz-Wächter (Selbstheilung, ab 1.4.0)
+
+`ProtectionGuardian` (`core/checks/`) sorgt dafür, dass ein Tipp auf den Power-Knopf reicht: Nach jedem (Neu-)Start,
+bei jedem Wechsel der VPN-Verbindung, wenn das Netz zurückkommt, auf „Jetzt prüfen“ und alle 15 Min prüft er alle
+Schichten und repariert, **bis alles bestanden ist**. Was als Nächstes passiert, entscheidet die reine (unit-getestete)
+Funktion `RecoveryPlanner.next()`:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Prüfen: Schutz an / Tunnel (neu) gestartet
+  Prüfen --> OK: alle Tests bestanden
+  Prüfen --> Warten: VPN-Handshake bis 30 s, DNS bis 12 s, Listen laden, DoH-Aussetzer
+  Prüfen --> Neustart: Tunnel tot / Fehler bleibt
+  Prüfen --> Listen: nur Blocklisten fehlen/veraltet
+  Prüfen --> Offline: kein Netzwerk
+  Prüfen --> Nutzer: Privates DNS, WLAN-Anmeldung, VPN-Erlaubnis
+  Warten --> Prüfen: nach 2–5 s
+  Neustart --> Prüfen: Pause 0, 2, 5, 10 s ... bis 5 Min
+  Listen --> Prüfen: Download (Pause wächst bis 15 Min)
+  Offline --> Prüfen: Netz wieder da
+  Nutzer --> Prüfen: alle 10–60 s von selbst
+  OK --> Prüfen: VPN-Wechsel, Netz, 15-Min-Takt, Tipp
+```
+
+* **Warten statt Neustart:** Ein WireGuard-Handshake wird alle 5 s versucht; der alte Ablauf (Test 2,5 s nach dem
+  Start, Neustart bei Fehler) hat den Handshake immer wieder abgebrochen. Jetzt wartet Shield bis zu 30 s.
+* **Nie aufgeben, nie Endlosschleife:** statt „max. 3× pro Stunde“ wachsen die Pausen zwischen Neustarts bis 5 Min.
+* **Probleme, die nur der Nutzer lösen kann**, werden im Dashboard mit Knopf angezeigt (einmal als Benachrichtigung)
+  und regelmäßig neu geprüft – nach der Korrektur wird Shield von selbst grün.
+* Wiederholte Prüfungen schreiben keine Ereignis-Flut: nur die erste Prüfung einer Reparatur, jede Reparatur
+  (`SELF_REPAIR`) und das Endergebnis werden protokolliert.
+* Ist „Selbstheilung“ aus, prüft der Wächter nur; ein Tipp auf den Power-Knopf, „Jetzt prüfen“ oder „Reparieren“
+  repariert trotzdem (der Nutzer hat es ausdrücklich verlangt).
+* Die Status-Benachrichtigung zeigt „Wird geprüft …“ bzw. „Shield braucht dich“, nie zu früh „Geschützt“.
 
 ## Daten
 

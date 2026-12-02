@@ -61,6 +61,7 @@ import dev.shield.data.BlockResponse
 import dev.shield.data.DohUpstream
 import dev.shield.data.ProtectionLevel
 import dev.shield.data.TunnelMode
+import dev.shield.data.UiStyle
 import dev.shield.ui.common.EmptyHint
 import dev.shield.ui.common.Format
 import dev.shield.ui.common.SectionTitle
@@ -121,6 +122,12 @@ fun SettingsScreen(onOpen: (String) -> Unit, vm: SettingsViewModel = hiltViewMod
         SwitchRow(stringResource(R.string.quiet_mode), stringResource(R.string.quiet_mode_sub), s.quietMode, { v -> vm.update { it.copy(quietMode = v) } })
         SwitchRow(stringResource(R.string.auto_heal), stringResource(R.string.auto_heal_sub), s.autoHeal, { v -> vm.update { it.copy(autoHeal = v) } })
         SectionTitle(stringResource(R.string.appearance))
+        RadioRow(stringResource(R.string.ui_style_classic), stringResource(R.string.ui_style_classic_sub), s.uiStyle == UiStyle.CLASSIC) {
+            vm.update { it.copy(uiStyle = UiStyle.CLASSIC) }
+        }
+        RadioRow(stringResource(R.string.ui_style_clean), stringResource(R.string.ui_style_clean_sub), s.uiStyle == UiStyle.CLEAN) {
+            vm.update { it.copy(uiStyle = UiStyle.CLEAN) }
+        }
         SwitchRow(stringResource(R.string.dynamic_color), stringResource(R.string.dynamic_color_sub), s.dynamicColor, { v -> vm.update { it.copy(dynamicColor = v) } })
         SectionTitle(stringResource(R.string.about))
         Text(

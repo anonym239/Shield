@@ -31,7 +31,10 @@ import javax.inject.Singleton
 
 
 /** passed = null: not applicable (e.g. VPN test without WireGuard profile). */
-data class TestResult(val id: TestId, val passed: Boolean?, val detail: String)
+data class TestResult(val id: TestId, val passed: Boolean?, val detail: String, val cause: FailCause? = null)
+
+/** Live progress of a running self-test: finished results in order and the test that runs now. */
+data class SelfTestProgress(val results: List<TestResult> = emptyList(), val current: TestId? = null)
 
 data class SelfTestReport(val time: Long, val results: List<TestResult>) {
     val applicable get() = results.filter { it.passed != null }
@@ -42,7 +45,10 @@ data class SelfTestReport(val time: Long, val results: List<TestResult>) {
         "results",
         JSONArray().apply {
             results.forEach { r ->
-                put(JSONObject().put("id", r.id.name).put("passed", r.passed ?: JSONObject.NULL).put("detail", r.detail))
+                put(
+                    JSONObject().put("id", r.id.name).put("passed", r.passed ?: JSONObject.NULL).put("detail", r.detail)
+                        .put("cause", r.cause?.name ?: JSONObject.NULL),
+                )
             }
         },
     ).toString()
@@ -60,6 +66,7 @@ data class SelfTestReport(val time: Long, val results: List<TestResult>) {
                             TestId.valueOf(r.getString("id")),
                             if (r.isNull("passed")) null else r.getBoolean("passed"),
                             r.optString("detail"),
+                            if (r.isNull("cause")) null else runCatching { FailCause.valueOf(r.getString("cause")) }.getOrNull(),
                         )
                     },
                 )
@@ -83,32 +90,54 @@ class SelfTestRunner @Inject constructor(
     private val _running = MutableStateFlow(false)
     val running: StateFlow<Boolean> = _running.asStateFlow()
 
-    /** @param full also runs the online leak checks of test 6 (only on user request). */
-    suspend fun run(full: Boolean): SelfTestReport = mutex.withLock {
+    private val _progress = MutableStateFlow(SelfTestProgress())
+
+    /** Results of the running (or last) self-test as they come in, for the live checklist. */
+    val progress: StateFlow<SelfTestProgress> = _progress.asStateFlow()
+
+    /**
+     * @param full also runs the online leak checks of test 6 (only on user request).
+     * @param quiet no security events (repeated checks of the self-repair; it logs the outcome itself).
+     */
+    suspend fun run(full: Boolean, quiet: Boolean = false): SelfTestReport = mutex.withLock {
         _running.value = true
         try {
-            val results = listOf(
-                tunnel(), systemDns(), testDomain(), upstream(), lists(), vpn(full),
-            )
-            results.forEach { r ->
-                if (r.passed != null) {
-                    events.record(
-                        if (r.passed) EventType.SELFTEST_PASSED else EventType.SELFTEST_FAILED,
-                        if (r.passed) dev.shield.logging.Severity.INFO else dev.shield.logging.Severity.WARNING,
-                        "Test ${r.id.name}: ${r.detail}",
-                    )
-                }
+            val results = mutableListOf<TestResult>()
+            suspend fun step(id: TestId, test: suspend () -> TestResult) {
+                _progress.value = SelfTestProgress(results.toList(), id)
+                results += test()
             }
-            val report = SelfTestReport(System.currentTimeMillis(), results)
+            step(TestId.TUNNEL) { tunnel() }
+            step(TestId.SYSTEM_DNS) { systemDns() }
+            step(TestId.TEST_DOMAIN) { testDomain() }
+            step(TestId.UPSTREAM) { upstream() }
+            step(TestId.LISTS) { lists() }
+            step(TestId.VPN) { vpn(full) }
+            _progress.value = SelfTestProgress(results.toList(), null)
+            val report = SelfTestReport(System.currentTimeMillis(), results.toList())
             settings.setSelfTestJson(report.toJson())
-            if (report.allPassed) {
-                events.info(EventType.SELFTEST_PASSED, "Selbsttest bestanden (${report.passedCount}/${report.applicable.size})")
-            } else {
-                events.warn(EventType.SELFTEST_FAILED, "Selbsttest: ${report.passedCount}/${report.applicable.size} bestanden")
-            }
+            if (!quiet) recordEvents(report)
             report
         } finally {
             _running.value = false
+        }
+    }
+
+    /** Every test produces a security_event (SPEC §6), plus a summary. */
+    fun recordEvents(report: SelfTestReport) {
+        report.results.forEach { r ->
+            if (r.passed != null) {
+                events.record(
+                    if (r.passed) EventType.SELFTEST_PASSED else EventType.SELFTEST_FAILED,
+                    if (r.passed) dev.shield.logging.Severity.INFO else dev.shield.logging.Severity.WARNING,
+                    "Test ${r.id.name}: ${r.detail}",
+                )
+            }
+        }
+        if (report.allPassed) {
+            events.info(EventType.SELFTEST_PASSED, "Selbsttest bestanden (${report.passedCount}/${report.applicable.size})")
+        } else {
+            events.warn(EventType.SELFTEST_FAILED, "Selbsttest: ${report.passedCount}/${report.applicable.size} bestanden")
         }
     }
 
@@ -127,7 +156,9 @@ class SelfTestRunner @Inject constructor(
         val servers = lp.dnsServers.mapNotNull { it.hostAddress }
         val virtual = servers.any { it == ShieldVpnService.DNS4 || it.equals(ShieldVpnService.DNS6, true) }
         if (lp.isPrivateDnsActive && lp.privateDnsServerName != null) {
-            return TestResult(TestId.SYSTEM_DNS, false, "„Privates DNS“ (${lp.privateDnsServerName}) umgeht den Filter")
+            return TestResult(
+                TestId.SYSTEM_DNS, false, "„Privates DNS“ (${lp.privateDnsServerName}) umgeht den Filter", FailCause.PRIVATE_DNS,
+            )
         }
         return TestResult(TestId.SYSTEM_DNS, virtual, if (virtual) "System-DNS: ${servers.joinToString()}" else "System-DNS zeigt nicht auf Shield")
     }

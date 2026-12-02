@@ -78,7 +78,22 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableLongStateOf
+import dev.shield.core.checks.GuardianPhase
+import dev.shield.core.checks.GuardianState
+import dev.shield.core.checks.Overview
+import dev.shield.core.checks.SelfTestProgress
+import dev.shield.data.Settings
+import dev.shield.data.UiStyle
+import dev.shield.ui.common.GuardianTexts
+import dev.shield.ui.theme.LocalUiStyle
+import kotlinx.coroutines.delay
 import dev.shield.R
 import dev.shield.core.checks.Finding
 import dev.shield.core.checks.SelfTestReport
@@ -101,6 +116,46 @@ import dev.shield.ui.nav.Routes
 import dev.shield.ui.theme.BigNumber
 import dev.shield.ui.theme.LocalStatusColors
 
+/** Everything the dashboard shows, collected once and handed to the chosen design. */
+internal data class DashUi(
+    val tunnel: TunnelState,
+    val overview: Overview?,
+    val data: DashboardData,
+    val net: NetworkState,
+    val testing: Boolean,
+    val settings: Settings,
+    val guard: GuardianState,
+    val progress: SelfTestProgress,
+    val server: ActiveServer?,
+) {
+    val level: StatusLevel get() = overview?.status?.level ?: if (tunnel.running) StatusLevel.LIMITED else StatusLevel.UNPROTECTED
+    val reasons: List<StatusReason> get() = overview?.status?.reasons.orEmpty()
+
+    /** On = the user wants protection and it is running, starting or being repaired. */
+    val on: Boolean get() = settings.protectionEnabled && (tunnel.phase != TunnelPhase.STOPPED || guard.busy)
+
+    /** Still working on it: spinner instead of a final verdict. */
+    val checking: Boolean
+        get() = on && (tunnel.phase == TunnelPhase.STARTING || testing || guard.busy || StatusReason.SELFTEST_PENDING in reasons)
+
+    /** The self-repair has something to show (progress, waiting, or it needs the user). */
+    val guardVisible: Boolean
+        get() = settings.protectionEnabled && !tunnel.panic && guard.phase != GuardianPhase.OK && guard.phase != GuardianPhase.IDLE
+}
+
+/** Navigation and actions shared by both designs. */
+internal class DashActions(
+    val toggle: (Boolean) -> Unit,
+    val openApp: (String) -> Unit,
+    val openLog: () -> Unit,
+    val openSettings: (String) -> Unit,
+    val showTests: () -> Unit,
+    val runSelfTest: () -> Unit,
+    val retryNow: () -> Unit,
+    val userAction: () -> Unit,
+    val panic: () -> Unit,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
@@ -116,10 +171,17 @@ fun DashboardScreen(
     val net by vm.network.collectAsStateWithLifecycle()
     val testing by vm.selfTestRunning.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val guard by vm.guard.collectAsStateWithLifecycle()
+    val progress by vm.selfTestProgress.collectAsStateWithLifecycle()
+    val server by vm.activeServer.collectAsStateWithLifecycle()
     var showTests by rememberSaveable { mutableStateOf(false) }
     var confirmPanic by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { vm.refresh() }
+    // every time the dashboard comes back (e.g. after fixing "Private DNS" in the system settings)
+    LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose { }
+    }
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val vpnPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -134,168 +196,26 @@ fun DashboardScreen(
             vm.setProtection(false)
         }
     }
+    val ui = DashUi(tunnel, overview, data, net, testing, settings, guard, progress, server)
+    val actions = DashActions(
+        toggle = toggle,
+        openApp = onOpenApp,
+        openLog = onOpenLog,
+        openSettings = onOpenSettings,
+        showTests = { showTests = true },
+        runSelfTest = vm::runSelfTest,
+        retryNow = vm::retryNow,
+        userAction = {
+            val intent = GuardianTexts.userIntent(guard.userAction)
+            if (intent != null) Recommendations.open(ctx, intent) else toggle(true)
+        },
+        panic = { if (tunnel.panic) vm.setPanic(false) else confirmPanic = true },
+    )
 
-    val level = overview?.status?.level ?: if (tunnel.running) StatusLevel.LIMITED else StatusLevel.UNPROTECTED
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(28.dp))
-        val on = settings.protectionEnabled && tunnel.phase != TunnelPhase.STOPPED
-        val reasons = overview?.status?.reasons.orEmpty()
-        val checking = on && (tunnel.phase == TunnelPhase.STARTING || testing || StatusReason.SELFTEST_PENDING in reasons)
-        PowerRing(level = level, on = on, checking = checking, panic = tunnel.panic, onToggle = { toggle(!on) })
-        Spacer(Modifier.height(12.dp))
-        val hint = when {
-            !on -> stringResource(R.string.tap_to_enable)
-            checking -> stringResource(R.string.reason_selftest_pending)
-            else -> reasons.firstOrNull()?.let { stringResource(reasonText(it)) } ?: stringResource(R.string.tap_to_disable)
-        }
-        Text(
-            hint,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            stringResource(levelName(settings.protectionLevel)),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 4.dp).clickable { onOpenSettings(Routes.PROTECTION) }.padding(8.dp),
-        )
-        Spacer(Modifier.height(20.dp))
-
-        val server by vm.activeServer.collectAsStateWithLifecycle()
-        // 2x2 protection layer cards
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LayerCard(
-                Modifier.weight(1f), Icons.Filled.Block, stringResource(R.string.layer_blocker),
-                if (tunnel.running) StatusLevel.PROTECTED else StatusLevel.UNPROTECTED,
-                Format.number(data.blockedToday), stringResource(R.string.blocked_today),
-            ) { onOpenLog() }
-            LayerCard(
-                Modifier.weight(1f), Icons.Filled.VpnKey, stringResource(R.string.layer_vpn),
-                vpnLevel(tunnel), vpnTitle(tunnel), vpnDetail(tunnel, server),
-            ) { onOpenSettings(Routes.VPN) }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LayerCard(
-                Modifier.weight(1f), Icons.Filled.Apps, stringResource(R.string.layer_firewall),
-                if (tunnel.running) StatusLevel.PROTECTED else StatusLevel.UNPROTECTED,
-                Format.number(data.firewallBlocked),
-                stringResource(if (tunnel.mode == TunnelMode.FULL) R.string.apps_blocked_packet else R.string.apps_blocked_dns),
-            ) { onOpenSettings(Routes.APPS) }
-            LayerCard(
-                Modifier.weight(1f), Icons.Filled.Wifi, stringResource(R.string.layer_network),
-                networkLevel(net, tunnel), networkTitle(net), networkDetail(net, tunnel),
-            ) { onOpenSettings(Routes.CHECKS) }
-        }
-        if (data.phishingToday > 0) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.phishing_blocked, data.phishingToday),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-        }
-
-        Spacer(Modifier.height(20.dp))
-        SelfTestRow(overview?.selfTest, testing, onRun = vm::runSelfTest, onOpen = { showTests = true })
-
-        Spacer(Modifier.height(28.dp))
-        SectionHeader(stringResource(R.string.chart_title))
-        HourChart(data.hours)
-        Text(
-            stringResource(R.string.chart_summary, Format.number(data.queriesToday), Format.number(data.blockedToday)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        )
-
-        Spacer(Modifier.height(28.dp))
-        SectionHeader(stringResource(R.string.top_apps))
-        if (data.topApps.isEmpty()) {
-            Hint(stringResource(R.string.no_data_yet))
-        }
-        data.topApps.forEach { a ->
-            val (pkg, label) = vm.apps.resolve(a.uid)
-            TopRow(
-                leading = { AppIcon(vm.apps, pkg, label, 36) },
-                title = label,
-                value = Format.number(a.blocked),
-                onClick = { onOpenApp(pkg) },
-            )
-        }
-        Spacer(Modifier.height(20.dp))
-        SectionHeader(stringResource(R.string.top_domains))
-        if (data.topDomains.isEmpty()) {
-            Hint(stringResource(if (settings.noHistory) R.string.no_history_hint else R.string.no_data_yet))
-        }
-        data.topDomains.forEach { d ->
-            TopRow(leading = null, title = d.domain, value = Format.number(d.count), onClick = onOpenLog)
-        }
-
-        Spacer(Modifier.height(28.dp))
-        overview?.let { o ->
-            SectionHeader(stringResource(R.string.recommendations))
-            Text(
-                stringResource(R.string.score_value, o.score.score),
-                style = BigNumber,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                stringResource(R.string.score_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            if (o.score.topFindings.isEmpty()) Hint(stringResource(R.string.no_recommendations))
-            o.score.topFindings.forEach { f -> RecommendationRow(f, vm, onOpenSettings) }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Card(
-            onClick = { onOpenSettings(Routes.ADFREE) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        ) {
-            androidx.compose.foundation.layout.Row(
-                Modifier.padding(16.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Block, contentDescription = null)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.adfree_title), style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        stringResource(R.string.adfree_dashboard_sub),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        val ai by vm.aiVerdict.collectAsStateWithLifecycle()
-        if (settings.aiEnabled) ai?.let {
-            Spacer(Modifier.height(12.dp))
-            dev.shield.ui.settings.AiVerdictCard(it)
-        }
-        Spacer(Modifier.height(28.dp))
-        if (tunnel.running) {
-            OutlinedButton(
-                onClick = { if (tunnel.panic) vm.setPanic(false) else confirmPanic = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Icon(Icons.Filled.PanTool, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(if (tunnel.panic) R.string.panic_off else R.string.panic_button))
-            }
-        }
-        Spacer(Modifier.height(32.dp))
+    if (LocalUiStyle.current == UiStyle.CLEAN) {
+        CleanDashboard(ui, actions, vm)
+    } else {
+        ClassicDashboard(ui, actions, vm)
     }
 
     if (showTests) {
@@ -316,6 +236,303 @@ fun DashboardScreen(
             },
             dismissButton = { TextButton(onClick = { confirmPanic = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** Text under the power button: what Shield is doing right now, or why it is yellow/red. */
+@Composable
+internal fun hintText(u: DashUi): String {
+    val ctx = LocalContext.current
+    val g = u.guard
+    return when {
+        u.tunnel.panic -> stringResource(R.string.reason_panic)
+        u.guardVisible && (g.busy || g.phase in GUARD_NEEDS_ATTENTION) -> GuardianTexts.line(ctx, g)
+        !u.on -> stringResource(R.string.tap_to_enable)
+        u.checking -> stringResource(R.string.reason_selftest_pending)
+        else -> u.reasons.firstOrNull()?.let { stringResource(reasonText(it)) } ?: stringResource(R.string.tap_to_disable)
+    }
+}
+
+internal val GUARD_NEEDS_ATTENTION = setOf(GuardianPhase.OFFLINE, GuardianPhase.NEEDS_USER, GuardianPhase.FAILED)
+
+@Composable
+private fun ClassicDashboard(ui: DashUi, a: DashActions, vm: DashboardViewModel) {
+    val tunnel = ui.tunnel
+    val data = ui.data
+    val settings = ui.settings
+    val overview = ui.overview
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(28.dp))
+        PowerRing(level = ui.level, on = ui.on, checking = ui.checking, panic = tunnel.panic, onToggle = { a.toggle(!ui.on) })
+        Spacer(Modifier.height(12.dp))
+        Text(
+            hintText(ui),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            stringResource(levelName(settings.protectionLevel)),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 4.dp).clickable { a.openSettings(Routes.PROTECTION) }.padding(8.dp),
+        )
+        if (ui.guardVisible) {
+            Spacer(Modifier.height(12.dp))
+            GuardianPanel(ui, a)
+        }
+        Spacer(Modifier.height(20.dp))
+
+        // 2x2 protection layer cards
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LayerCard(
+                Modifier.weight(1f), Icons.Filled.Block, stringResource(R.string.layer_blocker),
+                if (tunnel.running) StatusLevel.PROTECTED else StatusLevel.UNPROTECTED,
+                Format.number(data.blockedToday), stringResource(R.string.blocked_today),
+            ) { a.openLog() }
+            LayerCard(
+                Modifier.weight(1f), Icons.Filled.VpnKey, stringResource(R.string.layer_vpn),
+                vpnLevel(tunnel), vpnTitle(tunnel), vpnDetail(tunnel, ui.server),
+            ) { a.openSettings(Routes.VPN) }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LayerCard(
+                Modifier.weight(1f), Icons.Filled.Apps, stringResource(R.string.layer_firewall),
+                if (tunnel.running) StatusLevel.PROTECTED else StatusLevel.UNPROTECTED,
+                Format.number(data.firewallBlocked),
+                stringResource(if (tunnel.mode == TunnelMode.FULL) R.string.apps_blocked_packet else R.string.apps_blocked_dns),
+            ) { a.openSettings(Routes.APPS) }
+            LayerCard(
+                Modifier.weight(1f), Icons.Filled.Wifi, stringResource(R.string.layer_network),
+                networkLevel(ui.net, tunnel), networkTitle(ui.net), networkDetail(ui.net, tunnel),
+            ) { a.openSettings(Routes.CHECKS) }
+        }
+        if (data.phishingToday > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.phishing_blocked, data.phishingToday),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
+        SelfTestRow(overview?.selfTest, ui.testing || ui.guard.busy, onRun = a.runSelfTest, onOpen = a.showTests)
+
+        Spacer(Modifier.height(28.dp))
+        ChartSection(data)
+
+        Spacer(Modifier.height(28.dp))
+        TopLists(data, settings, vm, a)
+
+        Spacer(Modifier.height(28.dp))
+        overview?.let { o ->
+            SectionHeader(stringResource(R.string.recommendations))
+            Text(
+                stringResource(R.string.score_value, o.score.score),
+                style = BigNumber,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                stringResource(R.string.score_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            if (o.score.topFindings.isEmpty()) Hint(stringResource(R.string.no_recommendations))
+            o.score.topFindings.forEach { f -> RecommendationRow(f, vm, a.openSettings) }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        AdFreeCard(a)
+        AiAndPanic(ui, a, vm)
+    }
+}
+
+@Composable
+internal fun ChartSection(data: DashboardData) {
+    SectionHeader(stringResource(R.string.chart_title))
+    HourChart(data.hours)
+    Text(
+        stringResource(R.string.chart_summary, Format.number(data.queriesToday), Format.number(data.blockedToday)),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    )
+}
+
+@Composable
+internal fun TopLists(data: DashboardData, settings: Settings, vm: DashboardViewModel, a: DashActions) {
+    SectionHeader(stringResource(R.string.top_apps))
+    if (data.topApps.isEmpty()) {
+        Hint(stringResource(R.string.no_data_yet))
+    }
+    data.topApps.forEach { app ->
+        val (pkg, label) = vm.apps.resolve(app.uid)
+        TopRow(
+            leading = { AppIcon(vm.apps, pkg, label, 36) },
+            title = label,
+            value = Format.number(app.blocked),
+            onClick = { a.openApp(pkg) },
+        )
+    }
+    Spacer(Modifier.height(20.dp))
+    SectionHeader(stringResource(R.string.top_domains))
+    if (data.topDomains.isEmpty()) {
+        Hint(stringResource(if (settings.noHistory) R.string.no_history_hint else R.string.no_data_yet))
+    }
+    data.topDomains.forEach { d ->
+        TopRow(leading = null, title = d.domain, value = Format.number(d.count), onClick = a.openLog)
+    }
+}
+
+@Composable
+internal fun AdFreeCard(a: DashActions) {
+    Card(
+        onClick = { a.openSettings(Routes.ADFREE) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Block, contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.adfree_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.adfree_dashboard_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AiAndPanic(ui: DashUi, a: DashActions, vm: DashboardViewModel) {
+    val ai by vm.aiVerdict.collectAsStateWithLifecycle()
+    if (ui.settings.aiEnabled) ai?.let {
+        Spacer(Modifier.height(12.dp))
+        dev.shield.ui.settings.AiVerdictCard(it)
+    }
+    Spacer(Modifier.height(28.dp))
+    if (ui.tunnel.running) {
+        OutlinedButton(
+            onClick = a.panic,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Icon(Icons.Filled.PanTool, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (ui.tunnel.panic) R.string.panic_off else R.string.panic_button))
+        }
+    }
+    Spacer(Modifier.height(32.dp))
+}
+
+/**
+ * Live start-up check: every test with ✓/✗/spinner while Shield checks and repairs, the next attempt
+ * with a countdown, and a button when only the user can fix something.
+ */
+@Composable
+internal fun GuardianPanel(ui: DashUi, a: DashActions) {
+    val ctx = LocalContext.current
+    val g = ui.guard
+    val colors = LocalStatusColors.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(g.nextAt) {
+        now = System.currentTimeMillis()
+        while (now < g.nextAt) {
+            delay(500)
+            now = System.currentTimeMillis()
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.guard_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                if (g.checks > 1 || g.restarts > 0) {
+                    Text(
+                        stringResource(R.string.guard_stats, g.checks, g.restarts),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (g.busy) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(8.dp))
+            val p = ui.progress
+            val shown = if (p.results.isNotEmpty() || p.current != null) p.results else ui.overview?.selfTest?.results.orEmpty()
+            TestId.entries.forEach { id ->
+                val r = shown.firstOrNull { it.id == id }
+                val current = p.current == id
+                // the VPN check only counts with a VPN profile
+                if (id == TestId.VPN && !ui.tunnel.wgWanted && (r == null || r.passed == null) && !current) return@forEach
+                val state = when {
+                    current -> stringResource(R.string.test_state_running)
+                    r?.passed == true -> stringResource(R.string.test_state_passed)
+                    r?.passed == false -> stringResource(R.string.test_state_failed)
+                    else -> stringResource(R.string.test_state_pending)
+                }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 32.dp).semantics(mergeDescendants = true) { stateDescription = state },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            current -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            r?.passed == true -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.green, modifier = Modifier.size(20.dp))
+                            r?.passed == false -> Icon(Icons.Filled.Cancel, contentDescription = null, tint = colors.red, modifier = Modifier.size(20.dp))
+                            else -> Icon(
+                                Icons.Outlined.RadioButtonUnchecked, contentDescription = null,
+                                tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        stringResource(testName(id)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (r == null && !current) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            val waiting = g.nextAt > now
+            if (waiting || g.phase in GUARD_NEEDS_ATTENTION) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (waiting) stringResource(R.string.guard_next_in, GuardianTexts.countdown(ctx, g.nextAt, now)) else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    when (g.phase) {
+                        GuardianPhase.NEEDS_USER -> Button(onClick = a.userAction, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(GuardianTexts.userButton(g.userAction)))
+                        }
+                        GuardianPhase.FAILED -> Button(onClick = a.runSelfTest, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.guard_repair_now))
+                        }
+                        else -> TextButton(onClick = a.retryNow, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.guard_retry_now))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -394,7 +611,7 @@ fun levelName(l: ProtectionLevel): Int = when (l) {
 }
 
 @Composable
-private fun LayerCard(
+internal fun LayerCard(
     modifier: Modifier,
     icon: ImageVector,
     title: String,
@@ -437,7 +654,7 @@ private fun LayerCard(
 }
 
 @Composable
-private fun SelfTestRow(report: SelfTestReport?, running: Boolean, onRun: () -> Unit, onOpen: () -> Unit) {
+internal fun SelfTestRow(report: SelfTestReport?, running: Boolean, onRun: () -> Unit, onOpen: () -> Unit) {
     val ctx = LocalContext.current
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
@@ -513,7 +730,7 @@ fun testName(id: TestId): Int = when (id) {
 }
 
 @Composable
-private fun SectionHeader(text: String) {
+internal fun SectionHeader(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
@@ -522,7 +739,7 @@ private fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
@@ -532,7 +749,7 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun TopRow(leading: (@Composable () -> Unit)?, title: String, value: String, onClick: () -> Unit) {
+internal fun TopRow(leading: (@Composable () -> Unit)?, title: String, value: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -547,7 +764,7 @@ private fun TopRow(leading: (@Composable () -> Unit)?, title: String, value: Str
 }
 
 @Composable
-private fun RecommendationRow(f: Finding, vm: DashboardViewModel, onOpenSettings: (String) -> Unit) {
+internal fun RecommendationRow(f: Finding, vm: DashboardViewModel, onOpenSettings: (String) -> Unit) {
     val ctx = LocalContext.current
     val sys = Recommendations.systemIntent(f)
     val action: (() -> Unit)? = when {
@@ -584,7 +801,7 @@ fun reasonText(r: StatusReason): Int = when (r) {
 }
 
 /** null = no VPN profile set up (neutral, not a warning). */
-private fun vpnLevel(t: TunnelState): StatusLevel? = when {
+internal fun vpnLevel(t: TunnelState): StatusLevel? = when {
     !t.wgWanted -> null
     !t.running -> StatusLevel.UNPROTECTED
     t.wgConnected -> StatusLevel.PROTECTED
@@ -592,7 +809,7 @@ private fun vpnLevel(t: TunnelState): StatusLevel? = when {
 }
 
 @Composable
-private fun vpnTitle(t: TunnelState): String = when {
+internal fun vpnTitle(t: TunnelState): String = when {
     t.wgWanted && t.wgConnected -> stringResource(R.string.vpn_title_connected)
     t.wgWanted && t.running -> stringResource(R.string.vpn_title_connecting)
     t.wgWanted -> stringResource(R.string.vpn_title_off)
@@ -600,7 +817,7 @@ private fun vpnTitle(t: TunnelState): String = when {
 }
 
 @Composable
-private fun vpnDetail(t: TunnelState, server: ActiveServer?): String {
+internal fun vpnDetail(t: TunnelState, server: ActiveServer?): String {
     val ctx = LocalContext.current
     val where = server?.let { s -> listOfNotNull(s.country?.let { dev.shield.core.vpn.Countries.flag(it) }, s.name).joinToString(" ") }
     return when {
@@ -611,7 +828,7 @@ private fun vpnDetail(t: TunnelState, server: ActiveServer?): String {
     }
 }
 
-private fun networkLevel(n: NetworkState, t: TunnelState): StatusLevel = when {
+internal fun networkLevel(n: NetworkState, t: TunnelState): StatusLevel = when {
     n.type == NetType.NONE -> StatusLevel.LIMITED
     n.type == NetType.WIFI && AutoVpnPolicy.isOpen(n.security) && !t.wgConnected -> StatusLevel.LIMITED
     n.captivePortal -> StatusLevel.LIMITED
@@ -619,7 +836,7 @@ private fun networkLevel(n: NetworkState, t: TunnelState): StatusLevel = when {
 }
 
 @Composable
-private fun networkTitle(n: NetworkState): String = when (n.type) {
+internal fun networkTitle(n: NetworkState): String = when (n.type) {
     NetType.WIFI -> stringResource(R.string.net_wifi)
     NetType.MOBILE -> stringResource(R.string.net_mobile)
     NetType.OTHER -> stringResource(R.string.net_other)
@@ -627,7 +844,7 @@ private fun networkTitle(n: NetworkState): String = when (n.type) {
 }
 
 @Composable
-private fun networkDetail(n: NetworkState, t: TunnelState): String = when {
+internal fun networkDetail(n: NetworkState, t: TunnelState): String = when {
     n.type == NetType.WIFI && AutoVpnPolicy.isOpen(n.security) ->
         stringResource(if (t.wgConnected) R.string.net_open_vpn else R.string.net_open_insecure)
     n.type == NetType.WIFI -> stringResource(R.string.net_wifi_secure, n.security.name)

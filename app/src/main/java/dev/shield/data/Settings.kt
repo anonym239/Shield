@@ -38,6 +38,9 @@ val UBLOCK_LISTS = setOf(
     "easylist", "easylist_germany", "peter_lowe",
 )
 
+/** Look of the app: CLASSIC (default, power ring) or CLEAN (calm, minimal). */
+enum class UiStyle { CLASSIC, CLEAN }
+
 /** How blocked domains are answered. */
 enum class BlockResponse { ZERO_IP, NXDOMAIN }
 
@@ -79,6 +82,7 @@ data class Settings(
     val weeklyReportEnabled: Boolean = false,
     val homeIp: String = "",
     val dynamicColor: Boolean = false,
+    val uiStyle: UiStyle = UiStyle.CLASSIC,
     val panic: Boolean = false,
     /** No pop-up notifications (alerts, weekly report); the mandatory VPN notice is minimised. */
     val quietMode: Boolean = false,

@@ -17,6 +17,7 @@ import dev.shield.data.DohUpstream
 import dev.shield.data.ProtectionLevel
 import dev.shield.data.Settings
 import dev.shield.data.TunnelMode
+import dev.shield.data.UiStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -63,6 +64,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val weekly = booleanPreferencesKey("weekly_report")
         val homeIp = stringPreferencesKey("home_ip")
         val dynamicColor = booleanPreferencesKey("dynamic_color")
+        val uiStyle = stringPreferencesKey("ui_style")
         val panic = booleanPreferencesKey("panic")
         val quiet = booleanPreferencesKey("quiet_mode")
         val autoHeal = booleanPreferencesKey("auto_heal")
@@ -149,6 +151,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             weeklyReportEnabled = this[K.weekly] ?: d.weeklyReportEnabled,
             homeIp = this[K.homeIp] ?: d.homeIp,
             dynamicColor = this[K.dynamicColor] ?: d.dynamicColor,
+            uiStyle = enumOr(this[K.uiStyle], d.uiStyle),
             panic = this[K.panic] ?: d.panic,
             quietMode = this[K.quiet] ?: d.quietMode,
             autoHeal = this[K.autoHeal] ?: d.autoHeal,
@@ -186,6 +189,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         this[K.weekly] = s.weeklyReportEnabled
         this[K.homeIp] = s.homeIp
         this[K.dynamicColor] = s.dynamicColor
+        this[K.uiStyle] = s.uiStyle.name
         this[K.panic] = s.panic
         this[K.quiet] = s.quietMode
         this[K.autoHeal] = s.autoHeal
