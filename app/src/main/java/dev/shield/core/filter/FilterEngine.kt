@@ -12,6 +12,8 @@ data class FilterDecision(
     /** Human readable rule / list name. */
     val rule: String? = null,
     val category: ListCategory? = null,
+    /** Id of the subscribed list that blocked the domain (reason LIST). */
+    val listId: String? = null,
 )
 
 /** A loaded subscription list. */
@@ -29,6 +31,7 @@ class FilterEngine {
 
     private class Snapshot(
         val listNames: Array<String>,
+        val listIds: Array<String>,
         val listCategories: Array<ListCategory>,
         /** domain -> list index */
         val blocked: HashMap<String, Int>,
@@ -95,7 +98,7 @@ class FilterEngine {
             idx != null
         }
         if (listIdx >= 0) {
-            return FilterDecision(true, DecisionReason.LIST, s.listNames[listIdx], s.listCategories[listIdx])
+            return FilterDecision(true, DecisionReason.LIST, s.listNames[listIdx], s.listCategories[listIdx], s.listIds[listIdx])
         }
         // 5. allow
         return FilterDecision(false, DecisionReason.NONE)
@@ -118,6 +121,7 @@ class FilterEngine {
 
     private fun build(loaded: List<LoadedList>, rules: List<CustomRule>): Snapshot {
         val names = loaded.map { it.name }.toTypedArray()
+        val ids = loaded.map { it.id }.toTypedArray()
         val cats = loaded.map { it.category }.toTypedArray()
         val total = loaded.sumOf { it.parsed.blocked.size }
         val blocked = HashMap<String, Int>(maxOf(16, (total / 0.75f).toInt() + 1))
@@ -145,7 +149,7 @@ class FilterEngine {
             }
         }
         return Snapshot(
-            names, cats, blocked, exceptions, allow, allowSub, block, blockSub, allowGlobs, blockGlobs,
+            names, ids, cats, blocked, exceptions, allow, allowSub, block, blockSub, allowGlobs, blockGlobs,
             blocked.size + rules.size, counts,
         )
     }

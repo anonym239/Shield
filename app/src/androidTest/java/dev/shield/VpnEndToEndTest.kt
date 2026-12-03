@@ -9,19 +9,25 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
 import dev.shield.core.checks.TestId
 import dev.shield.core.filter.FilterEngine
+import dev.shield.core.filter.SiteWarningRules
+import dev.shield.core.filter.WarnKind
 import dev.shield.core.vpn.TunnelPhase
 import dev.shield.data.ProtectionLevel
 import dev.shield.data.TunnelMode
 import dev.shield.di.TestHooks
+import dev.shield.logging.EventType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -41,12 +47,14 @@ class VpnEndToEndTest {
     private val hooks = EntryPointAccessors.fromApplication(ctx, TestHooks::class.java)
     private val http = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
 
+    private fun shell(cmd: String) {
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        ui.executeShellCommand(cmd).let { pfd -> ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() } }
+    }
+
     @Before
     fun grantVpn() {
-        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
-        ui.executeShellCommand("appops set ${ctx.packageName} ACTIVATE_VPN allow").let { pfd ->
-            ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
-        }
+        shell("appops set ${ctx.packageName} ACTIVATE_VPN allow")
         assertEquals("VPN consent could not be granted", null, VpnService.prepare(ctx))
     }
 
@@ -144,5 +152,93 @@ class VpnEndToEndTest {
         hooks.controller().setPanic(false)
         awaitRunning(TunnelMode.FULL)
         assertNotEquals(TunnelPhase.ERROR, hooks.controller().state.value.phase)
+    }
+
+    /**
+     * One tap is enough: a tunnel error is repaired by the guardian without any further tap
+     * (before 1.4.0 the user had to switch off and on again, often several times).
+     */
+    @Test
+    fun guardianRepairsTunnelErrorWithoutTap() = runBlocking {
+        hooks.settings().update { it.copy(tunnelMode = TunnelMode.DNS_ONLY, panic = false, autoHeal = true) }
+        hooks.controller().setProtection(true)
+        awaitRunning(TunnelMode.DNS_ONLY)
+        val before = System.currentTimeMillis()
+        // a failure as the service reports it (e.g. after a network outage)
+        hooks.controller().mutableState.value = dev.shield.core.vpn.TunnelState(phase = TunnelPhase.ERROR, error = "e2e: simulated failure")
+        // the guardian reconnects on its own
+        withTimeout(120_000) {
+            while (true) {
+                val st = hooks.controller().state.value
+                if (st.phase == TunnelPhase.RUNNING && st.startedAt >= before && hooks.controller().tunnelInterfaceUp()) break
+                delay(250)
+            }
+        }
+        val repaired = withTimeoutOrNull(10_000) {
+            while (hooks.database().securityEventDao().since(before).none { it.type == EventType.SELF_REPAIR.name }) delay(250)
+            true
+        } ?: false
+        assertTrue("guardian did not log the repair", repaired)
+        // and checks again afterwards
+        val g = withTimeout(90_000) { hooks.guardian().state.first { it.lastCheck > before && !it.busy } }
+        assertNotEquals(dev.shield.core.checks.GuardianPhase.FAILED, g.phase)
+    }
+
+    /**
+     * Warning page over the browser (this test process plays the browser): the site is held back with
+     * NXDOMAIN and the warning window appears; "Zurück" closes it, "Trotzdem öffnen" lets the site
+     * through. Other apps are not interrupted.
+     */
+    @Test
+    fun warningPageHoldsBackSiteAndOpenAnywayReleasesIt() = runBlocking {
+        shell("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow")
+        val warnings = hooks.siteWarnings()
+        assertTrue("overlay permission could not be granted", warnings.refreshPermission())
+        warnings.testBrowserUids += android.os.Process.myUid()
+        try {
+            hooks.settings().update {
+                it.copy(tunnelMode = TunnelMode.DNS_ONLY, panic = false, siteWarnings = true, lookalikeWarnings = true)
+            }
+            hooks.controller().setProtection(true)
+            awaitRunning(TunnelMode.DNS_ONLY)
+            val before = System.currentTimeMillis()
+
+            // 1. Shield's test page: held back, window on screen, "Zurück" closes it
+            assertTrue("test page not held back", lookup(SiteWarningRules.TEST_DOMAIN).isEmpty())
+            val test = withTimeout(10_000) { warnings.current.first { it != null } }!!
+            assertEquals(WarnKind.TEST, test.warning.kind)
+            withTimeout(5_000) { while (!warnings.windowShown) delay(100) }
+            warnings.goBack()
+            withTimeout(5_000) { while (warnings.windowShown) delay(100) }
+            assertNull(warnings.current.value)
+
+            // 2. a fake PayPal address no list knows: held back, then released
+            val fake = unique("paypa1-login.com")
+            assertTrue("fake address not held back", lookup(fake).isEmpty())
+            val shown = withTimeout(10_000) { warnings.current.first { it?.warning?.domain == fake } }!!
+            assertEquals(WarnKind.LOOKALIKE, shown.warning.kind)
+            assertEquals("PayPal", shown.warning.lookalike?.brand)
+            withTimeout(5_000) { while (!warnings.windowShown) delay(100) }
+            warnings.openAnyway(always = false)
+            withTimeout(5_000) { while (warnings.windowShown) delay(100) }
+            // a subdomain: the name itself sits in the negative cache of InetAddress for a few seconds
+            lookup("www.$fake")
+            hooks.recorder().flush()
+            val rows = hooks.database().dnsQueryDao().since(before, 500).filter { it.domain.endsWith(fake) }
+            val seen = rows.joinToString { "${it.domain}=${it.result}/${it.rule}" }
+            assertTrue("not held back: $seen", rows.any { it.result == "BLOCKED" && it.rule?.startsWith("Warnseite") == true })
+            assertTrue("not released: $seen", rows.any { it.rule == "Trotzdem geöffnet (Warnung übergangen)" })
+            val events = hooks.database().securityEventDao().since(before)
+            assertTrue("bypass not logged", events.any { it.type == EventType.SITE_WARNING.name && it.message.startsWith("Trotzdem geöffnet") })
+
+            // 3. not a browser: no warning, no interruption
+            warnings.testBrowserUids.clear()
+            lookup(unique("paypa1-login.com"))
+            delay(500)
+            assertNull("warning shown for a non-browser app", warnings.current.value)
+        } finally {
+            warnings.testBrowserUids.clear()
+            if (warnings.current.value != null) warnings.goBack()
+        }
     }
 }

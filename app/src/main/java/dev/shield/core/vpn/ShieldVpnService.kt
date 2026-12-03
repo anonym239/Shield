@@ -62,6 +62,7 @@ class ShieldVpnService : VpnService() {
     @Inject lateinit var cache: DnsCache
     @Inject lateinit var recorder: QueryRecorder
     @Inject lateinit var firewall: FirewallEngine
+    @Inject lateinit var siteWarnings: dev.shield.core.filter.SiteWarnings
     @Inject lateinit var network: NetworkMonitor
     @Inject lateinit var profiles: WgProfileRepository
     @Inject lateinit var events: EventLogger
@@ -95,7 +96,10 @@ class ShieldVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         cm = getSystemService(ConnectivityManager::class.java)
-        resolver = DnsResolver(filter, cache, recorder, firewall, { settings.blockResponse == BlockResponse.ZERO_IP })
+        resolver = DnsResolver(
+            filter, cache, recorder, firewall, { settings.blockResponse == BlockResponse.ZERO_IP },
+            warnings = siteWarnings,
+        )
         controller.service = this
         network.start()
         observe()
@@ -116,6 +120,13 @@ class ShieldVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                // "Ausschalten" in the notification: store it, otherwise boot, the guardian and the
+                // dashboard would still treat the protection as switched on
+                userStopped = true
+                scope.launch {
+                    settingsRepo.update { it.copy(protectionEnabled = false) }
+                    events.warn(EventType.PROTECTION_OFF, "Schutz ausgeschaltet (Benachrichtigung)")
+                }
                 stopByUser()
                 return START_NOT_STICKY
             }
@@ -159,7 +170,7 @@ class ShieldVpnService : VpnService() {
         }
     }
 
-    fun tunnelUp(): Boolean = tunnel != null || goTunnel != null
+    fun tunnelUp(): Boolean = tunnel?.alive == true || goTunnel != null
 
     private suspend fun desiredSpec(s: Settings): Spec {
         val net = network.state.value

@@ -51,6 +51,8 @@ class DashboardViewModel @Inject constructor(
     val apps: AppRepository,
     private val status: StatusRepository,
     private val selfTest: SelfTestRunner,
+    private val guardian: dev.shield.core.checks.ProtectionGuardian,
+    private val siteWarnings: dev.shield.core.filter.SiteWarnings,
     private val settingsRepo: SettingsRepository,
     private val blocklists: BlocklistRepository,
     ai: dev.shield.core.checks.AiAssistant,
@@ -66,6 +68,8 @@ class DashboardViewModel @Inject constructor(
     val overview: StateFlow<Overview?> = status.overview
     val network: StateFlow<NetworkState> = network.state
     val selfTestRunning: StateFlow<Boolean> = selfTest.running
+    val selfTestProgress: StateFlow<dev.shield.core.checks.SelfTestProgress> = selfTest.progress
+    val guard: StateFlow<dev.shield.core.checks.GuardianState> = guardian.state
     val aiVerdict: StateFlow<dev.shield.core.checks.AiVerdict?> =
         ai.lastVerdict.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -109,11 +113,32 @@ class DashboardViewModel @Inject constructor(
         return (nowHour - 23..nowHour).map { h -> map[h] ?: HourCount(h, 0, 0) }
     }
 
-    fun refresh() = status.refreshDeviceChecks()
+    /** Dashboard shown again: refresh device checks; if Shield was waiting on the user or the network, look again now. */
+    fun refresh() {
+        status.refreshDeviceChecks()
+        siteWarnings.refreshPermission() // may have been granted in the system settings meanwhile
+        val p = guardian.state.value.phase
+        if (p == dev.shield.core.checks.GuardianPhase.NEEDS_USER || p == dev.shield.core.checks.GuardianPhase.OFFLINE) guardian.checkNow()
+    }
 
-    fun setProtection(on: Boolean) = viewModelScope.launch { controller.setProtection(on) }
+    /** One tap on the power button: switch on and keep checking and repairing until everything works. */
+    fun setProtection(on: Boolean) = viewModelScope.launch {
+        controller.setProtection(on)
+        if (on) guardian.checkNow(manual = true)
+    }
 
-    fun runSelfTest() = viewModelScope.launch { selfTest.run(full = true) }
+    /** "Jetzt prüfen": full self-test including the leak test, repairs whatever it finds. */
+    fun runSelfTest() {
+        if (settings.value.protectionEnabled) {
+            guardian.checkNow(full = true, manual = true)
+        } else {
+            // protection off: just show what is missing
+            viewModelScope.launch { selfTest.run(full = true) }
+        }
+    }
+
+    /** Skip the waiting time of the self-repair. */
+    fun retryNow() = guardian.retryNow()
 
     fun setPanic(on: Boolean) = viewModelScope.launch { controller.setPanic(on) }
 

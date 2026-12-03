@@ -8,7 +8,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import dagger.hilt.android.AndroidEntryPoint
-import dev.shield.data.Settings
 import dev.shield.data.repo.SettingsRepository
 import dev.shield.ui.nav.Routes
 import dev.shield.ui.nav.ShieldNavHost
@@ -28,9 +27,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) openRoute.value = routeOf(intent)
         setContent {
-            val s by settings.settings.collectAsState(initial = Settings())
+            // null until the stored settings are read, so the chosen design never flashes the default first
+            val loaded by settings.settings.collectAsState(initial = null)
             val route by openRoute.collectAsState()
-            ShieldTheme(dynamicColor = s.dynamicColor) {
+            val s = loaded ?: return@setContent
+            ShieldTheme(dynamicColor = s.dynamicColor, style = s.uiStyle) {
                 ShieldNavHost(openRoute = route, onRouteOpened = { openRoute.value = null })
             }
         }

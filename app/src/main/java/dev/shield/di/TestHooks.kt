@@ -22,4 +22,6 @@ interface TestHooks {
     fun filter(): FilterEngine
     fun database(): ShieldDatabase
     fun recorder(): QueryRecorder
+    fun guardian(): dev.shield.core.checks.ProtectionGuardian
+    fun siteWarnings(): dev.shield.core.filter.SiteWarnings
 }

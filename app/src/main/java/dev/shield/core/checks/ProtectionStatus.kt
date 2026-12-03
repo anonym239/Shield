@@ -37,6 +37,8 @@ data class FindingInput(
     val killSwitch: Boolean = true,
     val dnsLeak: Boolean = false,
     val captivePortal: Boolean = false,
+    /** Warning page is on but may not draw over the browser ("Über anderen Apps einblenden" missing). */
+    val siteWarningsBlocked: Boolean = false,
 )
 
 /** Pure status / findings logic (unit tested). */
@@ -75,5 +77,6 @@ object ProtectionStatus {
         if (s.wgWanted && !f.killSwitch) add(Finding.KILL_SWITCH_OFF)
         if (f.dnsLeak) add(Finding.DNS_LEAK)
         if (f.captivePortal) add(Finding.CAPTIVE_PORTAL)
+        if (s.tunnelRunning && f.siteWarningsBlocked) add(Finding.SITE_WARNINGS_BLOCKED)
     }
 }

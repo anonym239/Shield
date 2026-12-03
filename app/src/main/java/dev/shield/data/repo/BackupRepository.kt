@@ -62,7 +62,14 @@ class BackupRepository @Inject constructor(
                     .put("nightStartMinutes", s.nightStartMinutes)
                     .put("nightEndMinutes", s.nightEndMinutes)
                     .put("dataSaverEnabled", s.dataSaverEnabled)
-                    .put("weeklyReportEnabled", s.weeklyReportEnabled),
+                    .put("weeklyReportEnabled", s.weeklyReportEnabled)
+                    .put("protectionLevel", s.protectionLevel.name)
+                    .put("quietMode", s.quietMode)
+                    .put("autoHeal", s.autoHeal)
+                    .put("siteWarnings", s.siteWarnings)
+                    .put("lookalikeWarnings", s.lookalikeWarnings)
+                    .put("dynamicColor", s.dynamicColor)
+                    .put("uiStyle", s.uiStyle.name),
             )
             .put("customRules", JSONArray().apply { rules.allCustom().forEach { put(JSONObject().put("p", it.pattern).put("a", it.action)) } })
             .put(
@@ -118,6 +125,14 @@ class BackupRepository @Inject constructor(
                     nightEndMinutes = o.optInt("nightEndMinutes", s.nightEndMinutes),
                     dataSaverEnabled = o.optBoolean("dataSaverEnabled", s.dataSaverEnabled),
                     weeklyReportEnabled = o.optBoolean("weeklyReportEnabled", s.weeklyReportEnabled),
+                    // the level only names the preset; the restored list selection above stays as it was saved
+                    protectionLevel = enumOr(o.optString("protectionLevel"), s.protectionLevel),
+                    quietMode = o.optBoolean("quietMode", s.quietMode),
+                    autoHeal = o.optBoolean("autoHeal", s.autoHeal),
+                    siteWarnings = o.optBoolean("siteWarnings", s.siteWarnings),
+                    lookalikeWarnings = o.optBoolean("lookalikeWarnings", s.lookalikeWarnings),
+                    dynamicColor = o.optBoolean("dynamicColor", s.dynamicColor),
+                    uiStyle = enumOr(o.optString("uiStyle"), s.uiStyle),
                 )
             }
         }

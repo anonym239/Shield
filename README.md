@@ -18,9 +18,27 @@ und Sicherheits-Checks – in **einer** App, mit einem ruhigen Dashboard und ein
 | Tracker-Radar | Anfragen und Blockierungen pro App, Top-Domains, Rangliste „Wer telefoniert am meisten nach Hause?“. |
 | WireGuard-VPN | Import per `.conf`, QR-Code oder Einfügen. Mehrere Profile (z. B. Proton, eigener Server). Kill-Switch. |
 | Auto-VPN | Heim-WLAN → nur Blocker, offene/unbekannte WLANs → VPN, Mobilfunk → wählbar. |
-| Checks | Live-Selbsttest (alle 15 Min + auf Knopfdruck), Leak-Test (IP, Land, DNS-, IPv6-Leak), WLAN-, Geräte- und Berechtigungs-Check, Sicherheits-Score 0–100. |
+| Warnseite | Bei Phishing-/Schadseiten und gefälschten Adressen bekannter Seiten: Warnung über jedem Browser mit „Trotzdem öffnen“ (Erlaubnis „Über anderen Apps einblenden“). |
+| Checks | Live-Selbsttest (alle 15 Min + auf Knopfdruck) mit Selbstreparatur, Leak-Test (IP, Land, DNS-, IPv6-Leak), WLAN-, Geräte- und Berechtigungs-Check, Sicherheits-Score 0–100. |
 | Extras | Widget, Quick-Settings-Kachel, Panik-Knopf, verschlüsseltes Backup, Homelab-Kacheln, Wake-on-LAN, Nachtmodus, Datenspar-Modus, lokaler Wochenbericht. |
 | Datenschutz | Alles lokal (Room/DataStore). Keine Analytics, kein Firebase, keine Konten. Aufbewahrung einstellbar, „Kein Verlauf speichern“. |
+
+### Neu in 1.5
+- **Warnseite vor Betrugsseiten – in jedem Browser**: Öffnest du eine bekannte Phishing- oder Schadseite, hält Shield sie
+  an, bevor sie lädt, und zeigt eine Warnung über dem Browser – mit „Zurück in Sicherheit“ und „Trotzdem öffnen“ (für
+  1 Stunde oder dauerhaft). Keine Benachrichtigung, sondern direkt dort, wo du gerade surfst.
+- **Gefälschte Adressen erkennen**: auch Seiten, die noch auf keiner Liste stehen, wenn die Adresse eine bekannte Seite
+  nachmacht – `paypa1.com`, `rnicrosoft.com`, kyrillische Doppelgänger-Buchstaben oder „paypal-login-secure.com“.
+  Die Prüfung läuft auf dem Gerät. Ausprobieren: Einstellungen → Schutz → Warnseite → „Warnseite ausprobieren“.
+
+### Neu in 1.4
+- **Ein Tipp reicht – Schutz-Wächter**: Nach dem Einschalten prüft und repariert Shield selbst, **bis alles läuft**:
+  wartet auf die VPN-Verbindung statt sie abzubrechen, verbindet bei Fehlern neu (mit wachsenden Pausen, nie in
+  einer Endlosschleife), lädt fehlende Listen nach und macht weiter, sobald das Internet zurück ist.
+- **Live-Startprüfung** unter dem Power-Knopf: jeder Test mit ✓/✗, was Shield gerade tut, Countdown und „Jetzt versuchen“.
+- **„Shield braucht dich“**: Was nur du lösen kannst („Privates DNS“, WLAN-Anmeldung, VPN-Erlaubnis), erscheint mit
+  passendem Knopf – danach wird Shield von selbst grün.
+- **Zweites Design „Clean“** (Einstellungen → Darstellung): ruhig, reduziert, eine Akzentfarbe. Standard bleibt „Klassisch“.
 
 ### Neu in 1.2
 - **uBlock-Origin-Regeln in jeder Stufe**: Shield lädt die Listen, die uBlock Origin standardmäßig nutzt (inklusive aller `!#include`-Teile), und wendet jede Regel an, die über DNS umsetzbar ist. Das verringert Werbung in Apps, Spielen und Browsern. Seitenelement- und Skript-Regeln wirken nur im Browser.
@@ -31,7 +49,7 @@ und Sicherheits-Checks – in **einer** App, mit einem ruhigen Dashboard und ein
 ### Neu in 1.1
 - **Power-Knopf** statt Schalter; nach dem Einschalten prüft Shield automatisch alle Schichten. „Geschützt“ erscheint erst, wenn der Selbsttest bestanden ist.
 - **Schutzstufen Standard / Streng / Maximum**: Streng blockiert zusätzlich App-Telemetrie (Firebase-Logging, Crashlytics, App-Measurement, AppsFlyer, Werbe-SDKs …). Maximum blockiert außerdem Bedrohungs-Feeds und fremde DNS-Server und erzwingt vollen Tunnel und Kill-Switch.
-- **Selbstheilung**: Schlägt ein Test fehl, verbindet Shield neu oder lädt Listen neu (max. 3× pro Stunde).
+- **Selbstheilung**: Schlägt ein Test fehl, verbindet Shield neu oder lädt Listen neu (seit 1.4 durch den Schutz-Wächter ersetzt).
 - **Keine Benachrichtigungen** (Ruhemodus), z. B. für Geräte von Angehörigen.
 - **KI-Assistent (optional)** mit eigenem Gemini-API-Key: tägliche Prüfung, nur anonyme Daten, nur sichere Aktionen.
 - **Proton VPN in Shield**: geführte Einrichtung, das erste importierte Profil wird direkt verwendet.

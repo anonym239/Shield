@@ -49,7 +49,11 @@ class DnsOnlyTunnel(
             while (!closed) {
                 val n = input.read(buf)
                 if (n <= 0) {
-                    if (n < 0) break
+                    if (n < 0) {
+                        // the TUN was closed under us: report it instead of looking alive while nothing is answered
+                        if (!closed) onFatal(IOException("TUN closed"))
+                        break
+                    }
                     continue
                 }
                 val pkt = IpPacket.parseUdp(buf, n) ?: continue
@@ -76,6 +80,8 @@ class DnsOnlyTunnel(
             if (!closed) ShieldLog.w("TunA", "DNS handling failed", e)
         }
     }
+
+    override val alive: Boolean get() = !closed && reader.isAlive
 
     override fun close() {
         closed = true
@@ -110,5 +116,8 @@ class BlackholeTunnel(private val pfd: ParcelFileDescriptor) : RunningTunnel {
 }
 
 interface RunningTunnel {
+    /** false once the packet loop has ended (self-test 1 must not pass on a dead tunnel). */
+    val alive: Boolean get() = true
+
     fun close()
 }

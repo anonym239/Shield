@@ -1,8 +1,10 @@
 package dev.shield.core.dns
 
 import dev.shield.core.filter.DecisionReason
+import dev.shield.core.filter.FilterDecision
 import dev.shield.core.filter.FilterEngine
 import dev.shield.core.filter.ListCategory
+import dev.shield.core.filter.WarnVerdict
 
 enum class QueryResult { ALLOWED, BLOCKED, ERROR }
 
@@ -29,6 +31,21 @@ fun interface DnsAppPolicy {
     fun blockReason(uid: Int): String?
 }
 
+/** Warning page (SiteWarnings): decides per query whether the user is asked before a site loads. */
+interface SiteWarningHook {
+    fun check(uid: Int, domain: String, decision: FilterDecision): WarnVerdict
+
+    /** The user chose "open anyway" for this domain (also lifts CNAME blocking). */
+    fun bypassed(domain: String): Boolean
+
+    companion object {
+        val NONE = object : SiteWarningHook {
+            override fun check(uid: Int, domain: String, decision: FilterDecision) = WarnVerdict.NONE
+            override fun bypassed(domain: String) = false
+        }
+    }
+}
+
 /**
  * DNS handling shared by tunnel stage A (Kotlin packet loop) and stage B (Go core callback).
  * Pure Kotlin, unit tested.
@@ -40,6 +57,7 @@ class DnsResolver(
     private val appPolicy: DnsAppPolicy,
     private val zeroIp: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val warnings: SiteWarningHook = SiteWarningHook.NONE,
 ) {
     /** Stage A: full resolution. Returns the DNS answer or null if the packet is not a query. */
     suspend fun resolve(uid: Int, query: ByteArray, upstream: DnsUpstream): ByteArray? {
@@ -85,7 +103,14 @@ class DnsResolver(
             return DnsCodec.nxdomain(query, q)
         }
         val decision = filter.decide(q.name)
-        if (decision.blocked) {
+        val verdict = if (decision.reason == DecisionReason.SELFTEST) WarnVerdict.NONE else warnings.check(uid, q.name, decision)
+        if (verdict == WarnVerdict.WARN) {
+            sink.record(uid, q.name, q.type, QueryResult.BLOCKED, "Warnseite · ${decision.rule ?: "verdächtige Adresse"}", decision.category, 0)
+            // NXDOMAIN without SOA is cached neither by Android nor by the browser:
+            // after "open anyway" a reload resolves at once
+            return DnsCodec.nxdomain(query, q)
+        }
+        if (decision.blocked && verdict != WarnVerdict.BYPASS) {
             sink.record(uid, q.name, q.type, QueryResult.BLOCKED, decision.rule, decision.category, 0)
             return DnsCodec.blockedResponse(query, q, zeroIp())
         }
@@ -98,8 +123,9 @@ class DnsResolver(
 
     /** Returns the answer to deliver: the upstream answer, or a blocked answer for CNAME cloaking. */
     private fun onUpstream(uid: Int, query: ByteArray, q: DnsQuery, answer: ByteArray, latency: Int): ByteArray {
+        val bypassed = warnings.bypassed(q.name)
         // CNAME cloaking: a harmless looking name that points to a blocked tracker domain.
-        for (target in DnsCodec.cnameTargets(answer)) {
+        for (target in if (bypassed) emptyList() else DnsCodec.cnameTargets(answer)) {
             val d = filter.decide(target)
             if (d.blocked) {
                 val blocked = DnsCodec.blockedResponse(query, q, zeroIp())
@@ -111,7 +137,8 @@ class DnsResolver(
         val rcode = DnsCodec.rcode(answer)
         val result = if (rcode == DnsCodec.RCODE_SERVFAIL) QueryResult.ERROR else QueryResult.ALLOWED
         val decision = filter.decide(q.name)
-        sink.record(uid, q.name, q.type, result, ruleText(decision.reason, decision.rule, false), null, latency)
+        val rule = if (bypassed) "Trotzdem geöffnet (Warnung übergangen)" else ruleText(decision.reason, decision.rule, false)
+        sink.record(uid, q.name, q.type, result, rule, null, latency)
         return answer
     }
 

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="about">About Shield</string>
     <string name="about_text">Shield %1$s · %2$s\nOpen source (GPL-3.0). No telemetry, no accounts – everything stays on the device.\nNo protection is perfect: Shield shows exactly which layers are active and verified.</string>
     <string name="action_allow">Allow</string>
@@ -57,7 +57,7 @@
     <string name="apps_tab_permissions">Permissions</string>
     <string name="apps_tab_ranking">Ranking</string>
     <string name="auto_heal">Self-healing</string>
-    <string name="auto_heal_sub">Reconnect or reload lists automatically when the self-test fails (max. 3× per hour)</string>
+    <string name="auto_heal_sub">Repair automatically until everything works – waits for the VPN and network, pauses between restarts grow up to 5 min</string>
     <string name="auto_vpn">Auto VPN</string>
     <string name="auto_vpn_needs_profile">Select a WireGuard profile above so Auto VPN can turn it on.</string>
     <string name="auto_vpn_sub">Turn the VPN on or off depending on the network</string>
@@ -450,4 +450,93 @@
     <string name="wol_send">Wake up</string>
     <string name="wol_sent">Magic packet sent</string>
     <string name="yes">Yes</string>
+
+    <!-- 1.4.0: protection guardian (self-repair until everything works) -->
+    <string name="guard_title">Start-up check</string>
+    <string name="guard_starting">Shield is starting …</string>
+    <string name="guard_checking">Checking every protection layer …</string>
+    <string name="guard_checking_again">Checking again … (check %1$d)</string>
+    <string name="guard_wait_vpn">Waiting for the VPN connection …</string>
+    <string name="guard_wait_dns">Android is applying the DNS setting …</string>
+    <string name="guard_wait_lists">Loading blocklists …</string>
+    <string name="guard_wait_upstream">Encrypted DNS does not answer – trying again …</string>
+    <string name="guard_repair_tunnel">Repairing: reconnecting the tunnel (attempt %1$d)</string>
+    <string name="guard_repair_lists">Repairing: reloading the blocklists</string>
+    <string name="guard_offline">No internet – Shield keeps checking and continues as soon as you are back online</string>
+    <string name="guard_failed">Self-test failed – automatic repair is off</string>
+    <string name="guard_next_in">Next attempt in %1$s</string>
+    <string name="guard_seconds">%1$d s</string>
+    <string name="guard_minutes">%1$d min</string>
+    <string name="guard_retry_now">Try now</string>
+    <string name="guard_repair_now">Repair</string>
+    <string name="guard_user_private_dns">“Private DNS” bypasses the filter. Set it to “Automatic” or “Off” under Network &amp; internet – Shield checks again on its own.</string>
+    <string name="guard_user_captive">This Wi-Fi requires a sign-in. Sign in – Shield checks again on its own.</string>
+    <string name="guard_user_vpn_permission">Shield needs Android\'s VPN permission.</string>
+    <string name="guard_open_settings">Open settings</string>
+    <string name="guard_open_wifi">Open Wi-Fi</string>
+    <string name="guard_allow_vpn">Allow</string>
+    <string name="guard_stats">Checks: %1$d · restarts: %2$d</string>
+    <string name="test_state_pending">pending</string>
+    <string name="test_state_running">running</string>
+    <string name="test_state_passed">passed</string>
+    <string name="test_state_failed">failed</string>
+    <string name="notif_needs_you">Shield needs you</string>
+    <string name="alert_selftest_no_heal">Part of the protection is not working. Open Shield and tap “Repair” – or turn automatic repair on.</string>
+
+    <!-- 1.4.0: design choice -->
+    <string name="ui_style_classic">Classic</string>
+    <string name="ui_style_classic_sub">The familiar Shield look with the power ring</string>
+    <string name="ui_style_clean">Clean</string>
+    <string name="ui_style_clean_sub">Calm and minimal: lots of space, soft cards, one accent colour</string>
+    <string name="clean_turn_on">Turn on protection</string>
+    <string name="clean_turn_off">Turn off</string>
+    <string name="clean_layers">Protection layers</string>
+    <string name="clean_blocked">blocked</string>
+    <string name="clean_queries">queries</string>
+    <string name="clean_score">Score</string>
+
+    <!-- Warning page (1.5.0) -->
+    <string name="warn_title_phishing">Warning: possible scam site</string>
+    <string name="warn_title_malware">Warning: dangerous site</string>
+    <string name="warn_title_lookalike">Careful: suspicious address</string>
+    <string name="warn_title_lookalike_brand">Careful: this is probably not %1$s</string>
+    <string name="warn_title_test">This is the warning page</string>
+    <string name="warn_held">Shield stopped this site before it loaded.</string>
+    <string name="warn_address">Address</string>
+    <string name="warn_real_name">Technical name: %1$s</string>
+    <string name="warn_official">Real address: %1$s</string>
+    <string name="warn_opened_in">Opened in: %1$s</string>
+    <string name="warn_unknown_list">unknown list</string>
+    <string name="warn_reason_phishing">This site is on a list of known phishing sites (“%1$s”). Such sites try to steal passwords, bank details or confirmation codes.</string>
+    <string name="warn_reason_malware">This site is on a list of dangerous sites (“%1$s”), for example because of malware or fraud.</string>
+    <string name="warn_reason_homoglyph">This address looks like %1$s but is not: some characters were replaced by look-alikes (e.g. 1 instead of l or a Cyrillic “а”).</string>
+    <string name="warn_reason_brand">This address uses the name %1$s but does not belong to %2$s. Scammers build fake sign-in pages like this.</string>
+    <string name="warn_reason_mixed">This address mixes letters from different alphabets (e.g. Latin and Cyrillic). This is a known trick for fake addresses.</string>
+    <string name="warn_reason_test">This is a test by Shield. In a real case Shield stops scam and malware sites exactly like this.</string>
+    <string name="warn_tip">Do not enter passwords, codes or bank details there. If in doubt, type the address yourself or use the official app.</string>
+    <string name="warn_back">Back to safety</string>
+    <string name="warn_continue_more">Open anyway …</string>
+    <string name="warn_continue_explain">Only open the site if you really trust it. Shield allows it for 1 hour – reload it in the browser afterwards.</string>
+    <string name="warn_continue_explain_test">In a real case Shield would now allow the site for 1 hour.</string>
+    <string name="warn_always_allow">Always allow this site (own rule)</string>
+    <string name="warn_continue">Open anyway</string>
+    <string name="warn_footer">The check runs on your device. No address is sent to third parties for it.</string>
+    <string name="warn_icon_desc">Warning</string>
+    <string name="warn_icon_test">Test</string>
+    <string name="warn_toast_reload">Allowed for 1 hour – reload the page in your browser.</string>
+    <string name="warn_toast_test">Test finished – this is how Shield stops a real scam site.</string>
+    <string name="set_warnings">Warning page</string>
+    <string name="set_site_warnings">Warn before dangerous sites</string>
+    <string name="set_site_warnings_sub">If you open a known phishing or malware site in a browser, Shield stops it and shows a warning above the browser – with “Open anyway”. Works with every browser; other apps are not interrupted.</string>
+    <string name="set_lookalike">Detect fake addresses</string>
+    <string name="set_lookalike_sub" tools:ignore="Typos">Also warns about imitations of well-known sites that are not on any list yet (e.g. paypa1-login.com or addresses with Cyrillic letters). The check runs on the device.</string>
+    <string name="set_overlay_perm">Permission “Display over other apps”</string>
+    <string name="set_overlay_ok">Granted – the warning can appear above the browser.</string>
+    <string name="set_overlay_missing">Missing – without it Shield only blocks dangerous sites silently, without a warning and without “Open anyway”.</string>
+    <string name="set_overlay_grant">Allow</string>
+    <string name="set_warn_try">Try the warning page</string>
+    <string name="set_warn_try_sub">Opens a test page in the browser – Shield stops it and shows the warning.</string>
+    <string name="set_warn_try_needs_on">Turn protection on first.</string>
+    <string name="set_warn_no_browser">No browser found.</string>
+    <string name="rec_site_warnings">Allow Shield to show warnings above the browser (“Display over other apps”)</string>
 </resources>

@@ -20,6 +20,7 @@ enum class Finding(val weight: Int) {
     UNKNOWN_SOURCES(4),
     KILL_SWITCH_OFF(4),
     CAPTIVE_PORTAL(3),
+    SITE_WARNINGS_BLOCKED(3),
 }
 
 data class ScoreResult(val score: Int, val topFindings: List<Finding>)
